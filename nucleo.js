@@ -8,21 +8,28 @@
   const mas = (s, n) => { const d = fecha(s); d.setDate(d.getDate() + n); return iso(d); };
   const esDia = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(fecha(s)) === s;
 
+  // Horas solo para un día, y color de un tipo: «2026-12-12 M 10:00 a 15:00» y «M: Mañana, 6:00 a 14:00 #80d4d9».
+  const HORAS = /^\d{1,2}:\d{2} a \d{1,2}:\d{2}$/, COLOR = /^#[0-9a-f]{6}$/;
+  /** Las horas de ese día: las suyas, o las de su turno. */
+  const hora = (p, d) => (p.horas || {})[d] || (p.tipos[p.dias[d]] || {}).h || '';
+  /** Pone el turno de un día, con horas propias si las trae. Sin turno, queda libre. */
+  function pon(p, d, c, h) { p.horas ||= {}; if (c) p.dias[d] = c; else delete p.dias[d]; if (c && h && HORAS.test(h) && h !== (p.tipos[c] || {}).h) p.horas[d] = h; else delete p.horas[d]; }
+
   function leer(md, nombre) {
-    const p = { nombre: nombre || '', tipos: {}, dias: {}, resto: [] };
+    const p = { nombre: nombre || '', tipos: {}, dias: {}, horas: {}, resto: [] };
     for (const l of String(md).split(/\r?\n/)) {
       let m;
       if ((m = l.match(/^# Turnos de (.+)$/))) { if (!p.nombre) p.nombre = m[1].trim(); }
-      else if ((m = l.match(/^(\d{4}-\d{2}-\d{2}) (\p{L})\s*$/u)) && esDia(m[1])) p.dias[m[1]] = m[2].toUpperCase();
-      else if ((m = l.match(/^(\p{L}): ([^,]+?)(?:, (.*))?$/u))) p.tipos[m[1].toUpperCase()] = { n: m[2].trim(), h: (m[3] || '').trim() };
+      else if ((m = l.match(/^(\d{4}-\d{2}-\d{2}) (\p{L})(?: (\d{1,2}:\d{2} a \d{1,2}:\d{2}))?\s*$/u)) && esDia(m[1])) { p.dias[m[1]] = m[2].toUpperCase(); if (m[3]) p.horas[m[1]] = m[3]; }
+      else if ((m = l.match(/^(\p{L}): ([^,]+?)(?:, (.*?))?(?: (#[0-9a-f]{6}))?$/u))) p.tipos[m[1].toUpperCase()] = { n: m[2].trim(), h: (m[3] || '').trim(), ...(m[4] && { c: m[4] }) };
       else if (l.trim()) p.resto.push(l);
     }
     if (!Object.keys(p.tipos).length) p.tipos = TIPOS();
     return p;
   }
   function escribir(p) {
-    const t = Object.entries(p.tipos).map(([c, x]) => `${c}: ${x.n}${x.h ? ', ' + x.h : ''}`);
-    const d = Object.keys(p.dias).sort().map(k => `${k} ${p.dias[k]}`);
+    const t = Object.entries(p.tipos).map(([c, x]) => `${c}: ${x.n}${x.h ? ', ' + x.h : ''}${x.c ? ' ' + x.c : ''}`);
+    const d = Object.keys(p.dias).sort().map(k => `${k} ${p.dias[k]}${(p.horas || {})[k] ? ' ' + p.horas[k] : ''}`);
     return [`# Turnos de ${p.nombre}`, ...t, '', ...d, ...(p.resto && p.resto.length ? ['', ...p.resto] : [])].join('\n') + '\n';
   }
 
@@ -33,7 +40,8 @@
     const h = fecha(hoy); const desde = iso(new Date(h.getFullYear(), h.getMonth() - 1, 1, 12));
     const ult = Object.keys(p.dias).sort().pop() || desde; let c = '';
     for (let d = desde, i = 0; d <= ult && i < 400; d = mas(d, 1), i++) c += p.dias[d] || '.';
-    return a64(JSON.stringify({ v: 1, n: p.nombre, t: Object.entries(p.tipos).map(([k, x]) => [k, x.n, x.h]), d: desde, c }));
+    const x = Object.fromEntries(Object.entries(p.horas || {}).filter(([d]) => d >= desde && d <= ult && p.dias[d]).sort());
+    return a64(JSON.stringify({ v: 1, n: p.nombre, t: Object.entries(p.tipos).map(([k, x]) => [k, x.n, x.h, ...(x.c ? [x.c] : [])]), d: desde, c, ...(Object.keys(x).length && { x }) }));
   }
   /** Lo que llega de otra persona no es de fiar: se comprueba todo y se recorta. */
   function descifrar(s) {
@@ -41,9 +49,10 @@
     try {
       const o = JSON.parse(de64(m[1])); const corto = (x, n) => String(x == null ? '' : x).replace(/[\r\n]+/g, ' ').trim().slice(0, n);
       if (o.v !== 1 || !esDia(o.d) || typeof o.c !== 'string' || o.c.length > 400 || !Array.isArray(o.t)) return null;
-      const p = { nombre: limpio(corto(o.n, 30)), tipos: {}, dias: {}, resto: [], desde: o.d }; if (!p.nombre) return null;
-      for (const [k, n, h] of o.t.slice(0, 12)) if (/^\p{L}$/u.test(k)) p.tipos[k.toUpperCase()] = { n: corto(n, 20).replace(/,/g, ' ') || k, h: corto(h, 24) };
+      const p = { nombre: limpio(corto(o.n, 30)), tipos: {}, dias: {}, horas: {}, resto: [], desde: o.d }; if (!p.nombre) return null;
+      for (const [k, n, h, q] of o.t.slice(0, 12)) if (/^\p{L}$/u.test(k)) p.tipos[k.toUpperCase()] = { n: corto(n, 20).replace(/,/g, ' ') || k, h: corto(h, 24), ...(COLOR.test(q) && { c: q }) };
       [...o.c].forEach((c, i) => { if (/^\p{L}$/u.test(c)) p.dias[mas(o.d, i)] = c.toUpperCase(); });
+      for (const [d, h] of Object.entries(o.x || {}).slice(0, 400)) if (p.dias[d] && HORAS.test(h)) p.horas[d] = h;
       return p;
     } catch (e) { return null; }
   }
@@ -63,7 +72,7 @@
     const e = s => String(s).replace(/[\\;,]/g, x => '\\' + x).replace(/\n/g, ' '); const q = s => s.replace(/-/g, '');
     const l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//93 Ronins//Turnos//ES'];
     for (const d of Object.keys(p.dias).sort()) {
-      if (d < desde) continue; const c = p.dias[d], t = p.tipos[c] || { n: c, h: '' }, h = horas(t.h);
+      if (d < desde) continue; const c = p.dias[d], t = p.tipos[c] || { n: c, h: '' }, h = horas(hora(p, d));
       l.push('BEGIN:VEVENT', `UID:${q(d)}-${encodeURIComponent(p.nombre)}@turnos.93ronins`, `DTSTAMP:${q(d)}T000000Z`);
       if (h) { const fin = h[2] * 60 + h[3] <= h[0] * 60 + h[1] ? mas(d, 1) : d; l.push(`DTSTART:${q(d)}T${dos(h[0])}${dos(h[1])}00`, `DTEND:${q(fin)}T${dos(h[2])}${dos(h[3])}00`); }
       else l.push(`DTSTART;VALUE=DATE:${q(d)}`, `DTEND;VALUE=DATE:${q(mas(d, 1))}`);
@@ -76,7 +85,7 @@
   /** Ratos en los que trabaja ese día, en minutos, contando la noche que viene de ayer. null si no se sabe. */
   function ocupado(p, d) {
     if (!sabe(p, d)) return null; const r = [];
-    for (const [k, x] of [[mas(d, -1), -1440], [d, 0]]) { const c = p.dias[k]; if (!c) continue; const h = horas((p.tipos[c] || {}).h); if (!h) { if (x) continue; return null; } const a = h[0] * 60 + h[1]; let b = h[2] * 60 + h[3]; if (b <= a) b += 1440; if (b + x > 0) r.push([Math.max(0, a + x), Math.min(1440, b + x)]); }
+    for (const [k, x] of [[mas(d, -1), -1440], [d, 0]]) { const c = p.dias[k]; if (!c) continue; const h = horas(hora(p, k)); if (!h) { if (x) continue; return null; } const a = h[0] * 60 + h[1]; let b = h[2] * 60 + h[3]; if (b <= a) b += 1440; if (b + x > 0) r.push([Math.max(0, a + x), Math.min(1440, b + x)]); }
     return r;
   }
   /** Ratos de una hora o más en que todos libran, desde las 7:00 hasta medianoche. null si de alguien no se sabe. */
@@ -84,6 +93,6 @@
     const l = []; for (const p of ps) { const o = ocupado(p, d); if (!o) return null; l.push(...o); }
     const r = []; let t = 420; for (const [a, b] of l.sort((x, y) => x[0] - y[0])) { if (a - t >= 60) r.push([t, a]); t = Math.max(t, b); } if (1440 - t >= 60) r.push([t, 1440]); return r;
   }
-  const N = { sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
+  const N = { hora, pon, HORAS, sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
   if (typeof module !== 'undefined') module.exports = N; else raiz.Nucleo = N;
 })(this);

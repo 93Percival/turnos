@@ -49,7 +49,7 @@ h2 { font: 500 17px/1.2 var(--tit); margin: 22px 6px 10px; }
 .int { width: 46px; height: 27px; border-radius: 14px; background: #2e2e34; padding: 3px; flex: none; }
 .int::before { content: ''; display: block; width: 21px; height: 21px; border-radius: 50%; background: var(--t2); transition: transform .15s; }
 [aria-checked=true] .int { background: var(--a); } [aria-checked=true] .int::before { transform: translateX(19px); background: var(--ta); }
-input[type=text], input[type=date], input[type=number], textarea { width: 100%; min-height: 46px; border-radius: var(--r2); border: 1px solid var(--borde); background: #00000055; padding: 8px 12px; font-size: 16px; color: var(--t); color-scheme: dark; font-family: inherit; }
+input[type=text], input[type=date], input[type=number], input[type=time], textarea { width: 100%; min-height: 46px; border-radius: var(--r2); border: 1px solid var(--borde); background: #00000055; padding: 8px 12px; font-size: 16px; color: var(--t); color-scheme: dark; font-family: inherit; }
 label { display: block; font-size: 13px; color: var(--t2); margin: 10px 2px; } label input { margin-top: 5px; color: var(--t); }
 dialog { width: min(100%, 560px); max-width: 100%; margin: auto auto 0; border: 1px solid var(--borde); border-radius: var(--r) var(--r) 0 0; background: var(--hoja); color: var(--t); padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); max-height: calc(var(--alto, 100vh) * .9); overflow: auto; font-size: 17px; line-height: 1.4; }
 dialog h2 { font-size: 20px; } dialog .nota, dialog .it small, dialog label { font-size: 15px; } dialog .btn { padding: 8px 14px; } dialog .btn, dialog h2 { overflow-wrap: anywhere; }
@@ -73,3 +73,11 @@ dialog h2:first-child { margin-top: 0; }
 .filas u:first-child { color: var(--ta); } .filas u.nada { background: #ffffff10; }
 .dia.libran { background: color-mix(in srgb, #4fae7b 30%, transparent); border-color: #4fae7b; } .filas em { font: 600 11.5px/1.2 Grotesk; text-align: center; color: #bfe9d1; padding-bottom: 6px; }
 .let.libre { background: #4fae7b; color: #0c0c0e; } .let.duda { background: none; border: 1px dashed var(--t2); color: var(--t2); }
+
+.rej { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .rej.pinta { touch-action: none; } .rej.pinta .dia { border-style: dashed; }
+.dia small { position: absolute; right: 4px; top: 5px; font-size: 10.5px; color: var(--t2); }
+.edi { margin-top: 12px; } .edi .nota { margin: 8px 6px 0; }
+.barra { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 3; margin-top: 12px; padding: 12px; border: 1px solid var(--borde); border-radius: var(--r); background: var(--hoja); } .barra .nota { margin: 0 0 10px; }
+.chip:has(.let) { display: inline-flex; align-items: center; gap: 7px; } .chip .let { flex: none; } .btn:disabled { opacity: .45; }
+.horas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.tipo { grid-template-columns: 46px 1fr 1.25fr 44px; } .tipo .col { width: 44px; height: 44px; border: 1px solid var(--linea); color: var(--t); font: 600 15px Grotesk; } .tipo .fila { grid-column: 1 / -1; padding: 4px 0 8px; gap: 8px; } .tipo .fila[hidden] { display: none; }

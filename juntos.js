@@ -17,7 +17,7 @@
       const o = c.o || c.antes, q = J.quien(g, c.por), t = '«' + String(o.x || '').slice(0, 60) + '»';
       if (o.t === 'tarea' || o.t === 'evento') return !c.o ? `${q} ha quitado ${t}` : !c.antes ? `${q} ha añadido ${t}${J.cuando(o)}` : c.o.ok && !c.antes.ok ? `${q} ha hecho ${t}` : `${q} ha cambiado ${t}${J.cuando(o)}`;
       if (o.t === 'turnos') return c.o && c.o.c !== c.antes?.c ? `${q} ha ${c.antes ? 'cambiado' : 'compartido'} sus turnos` : null;
-      if (o.t === 'cambio') return c.o && o.p === g.yo && (g.edita || []).includes(c.por) ? `${q} ha cambiado tu turno del ${Number(o.d.slice(8))}/${Number(o.d.slice(5, 7))}: ${o.c ? String(o.n || o.c).slice(0, 20) : 'libre'}` : null;
+      if (o.t === 'cambio') return c.o && o.p === g.yo && (g.edita || []).includes(c.por) ? `${q} ha cambiado tu turno del ${Number(o.d.slice(8))}/${Number(o.d.slice(5, 7))}: ${o.c ? String(o.n || o.c).slice(0, 44) : 'libre'}` : null;
       if (o.t === 'ficha') return c.o ? `Hay cambios en ${String(o.nombre).slice(0, 30)}` : null;
       return null;
     },

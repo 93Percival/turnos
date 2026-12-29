@@ -108,19 +108,19 @@ async function misTurnos(g) {
 /** En qué grupo me deja esa persona cambiar sus turnos. */
 const permiso = n => { for (const g of grupos) if (!g.fuera) for (const [id, c] of Object.entries(g.cosas)) if (c.o?.t === 'turnos' && id === 'turnos-' + c.por && Array.isArray(c.o.e) && c.o.e.includes(g.yo) && N.descifrar(c.o.c)?.nombre === n) return { g, id: c.por }; return null; };
 /** Le cambia un día. Se ve ya aquí y su aparato lo apunta al abrirse. */
-const cambiarle = (n, d, c) => { const x = permiso(n); if (!x) return avisar(n + ' ya no te deja cambiar sus turnos.'); return cambia(x.g, async () => { await G.poner(x.g, `cambio-${x.id}-${d}`, { t: 'cambio', p: x.id, d, c, n: S.gente[n].tipos[c]?.n || '' }); suyos(x.g); }); };
+const cambiarle = (n, l) => { const x = permiso(n); if (!x) return avisar(n + ' ya no te deja cambiar sus turnos.'); return cambia(x.g, async () => { try { for (const [i, [d, c, h]] of l.entries()) await G.poner(x.g, `cambio-${x.id}-${d}`, { t: 'cambio', p: x.id, d, c, ...(h && { h }), n: [S.gente[n].tipos[c]?.n, h].filter(Boolean).join(', ') }, i < l.length - 1); } finally { suyos(x.g); } }); };
 /** Lo que me han cambiado otros, si les he dado permiso. Primero se publican mis turnos y luego se quita el recado. */
 async function recados(g) {
   const l = Object.entries(g.cosas).filter(([id, c]) => c.o?.t === 'cambio' && c.o.p === g.yo && id === `cambio-${g.yo}-${c.o.d}`); if (!l.length) return; let toca = false;
-  for (const [, c] of l) if (g.turnos && (g.edita || []).includes(c.por) && N.esDia(c.o.d) && (!c.o.c || mio().tipos[c.o.c])) { if (c.o.c) mio().dias[c.o.d] = c.o.c; else delete mio().dias[c.o.d]; toca = true; }
+  for (const [, c] of l) if (g.turnos && (g.edita || []).includes(c.por) && N.esDia(c.o.d) && (!c.o.c || mio().tipos[c.o.c])) { N.pon(mio(), c.o.d, c.o.c, c.o.h); toca = true; }
   if (toca) guardar(S.yo); await misTurnos(g); for (const [id] of l) await G.poner(g, id, null, true).catch(e => { if (e.status !== 409) throw e; });
 }
 /** Los turnos que pasan los demás se ven en la pestaña Turnos como los de cualquiera. */
 function suyos(g) {
   for (const [id, c] of Object.entries(g.cosas)) if (c.o?.t === 'turnos' && id === 'turnos-' + c.por && c.por !== g.yo) {
-    const p = N.descifrar(c.o.c); if (!p || p.nombre === S.yo) continue; const ya = S.gente[p.nombre], antes = ya ? Object.fromEntries(Object.entries(ya.dias).filter(([d]) => d < p.desde)) : {}, n = { nombre: p.nombre, tipos: p.tipos, dias: { ...antes, ...p.dias }, resto: ya ? ya.resto : [] };
+    const p = N.descifrar(c.o.c); if (!p || p.nombre === S.yo) continue; const ya = S.gente[p.nombre], antes = ya ? Object.fromEntries(Object.entries(ya.dias).filter(([d]) => d < p.desde)) : {}, n = { nombre: p.nombre, tipos: p.tipos, dias: { ...antes, ...p.dias }, horas: { ...Object.fromEntries(Object.entries(ya?.horas || {}).filter(([d]) => d in antes)), ...p.horas }, resto: ya ? ya.resto : [] };
     // Lo que se le ha cambiado y su aparato aún no ha apuntado.
-    for (const x of Object.values(g.cosas)) if (x.o?.t === 'cambio' && x.o.p === c.por && Array.isArray(c.o.e) && c.o.e.includes(x.por) && N.esDia(x.o.d)) { if (p.tipos[x.o.c]) n.dias[x.o.d] = x.o.c; else if (!x.o.c) delete n.dias[x.o.d]; }
+    for (const x of Object.values(g.cosas)) if (x.o?.t === 'cambio' && x.o.p === c.por && Array.isArray(c.o.e) && c.o.e.includes(x.por) && N.esDia(x.o.d)) if (!x.o.c || p.tipos[x.o.c]) N.pon(n, x.o.d, x.o.c, x.o.h);
     if (!ya || N.escribir(ya) !== N.escribir(n)) { S.gente[p.nombre] = n; guardar(p.nombre); }
   }
 }

@@ -1,0 +1,76 @@
+// Lo que no depende de la pantalla: leer y escribir los turnos, compartirlos y pasarlos a un calendario.
+// El formato .md es el mismo que lee la app Tareas de Android (Turnos.kt): si cambia aquí, cambia allí.
+(function (raiz) {
+  const TIPOS = () => ({ M: { n: 'Mañana', h: '6:00 a 14:00' }, T: { n: 'Tarde', h: '14:00 a 22:00' }, N: { n: 'Noche', h: '22:00 a 6:00' } });
+  const dos = n => String(n).padStart(2, '0');
+  const iso = d => d.getFullYear() + '-' + dos(d.getMonth() + 1) + '-' + dos(d.getDate());
+  const fecha = s => { const [a, m, d] = s.split('-').map(Number); return new Date(a, m - 1, d, 12); };
+  const mas = (s, n) => { const d = fecha(s); d.setDate(d.getDate() + n); return iso(d); };
+  const esDia = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(fecha(s)) === s;
+
+  function leer(md, nombre) {
+    const p = { nombre: nombre || '', tipos: {}, dias: {}, resto: [] };
+    for (const l of String(md).split(/\r?\n/)) {
+      let m;
+      if ((m = l.match(/^# Turnos de (.+)$/))) { if (!p.nombre) p.nombre = m[1].trim(); }
+      else if ((m = l.match(/^(\d{4}-\d{2}-\d{2}) (\p{L})\s*$/u)) && esDia(m[1])) p.dias[m[1]] = m[2].toUpperCase();
+      else if ((m = l.match(/^(\p{L}): ([^,]+?)(?:, (.*))?$/u))) p.tipos[m[1].toUpperCase()] = { n: m[2].trim(), h: (m[3] || '').trim() };
+      else if (l.trim()) p.resto.push(l);
+    }
+    if (!Object.keys(p.tipos).length) p.tipos = TIPOS();
+    return p;
+  }
+  function escribir(p) {
+    const t = Object.entries(p.tipos).map(([c, x]) => `${c}: ${x.n}${x.h ? ', ' + x.h : ''}`);
+    const d = Object.keys(p.dias).sort().map(k => `${k} ${p.dias[k]}`);
+    return [`# Turnos de ${p.nombre}`, ...t, '', ...d, ...(p.resto && p.resto.length ? ['', ...p.resto] : [])].join('\n') + '\n';
+  }
+
+  const a64 = s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const de64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)));
+  /** Desde el primer día del mes pasado hasta el último turno puesto, un año como mucho. */
+  function codigo(p, hoy) {
+    const h = fecha(hoy); const desde = iso(new Date(h.getFullYear(), h.getMonth() - 1, 1, 12));
+    const ult = Object.keys(p.dias).sort().pop() || desde; let c = '';
+    for (let d = desde, i = 0; d <= ult && i < 400; d = mas(d, 1), i++) c += p.dias[d] || '.';
+    return a64(JSON.stringify({ v: 1, n: p.nombre, t: Object.entries(p.tipos).map(([k, x]) => [k, x.n, x.h]), d: desde, c }));
+  }
+  /** Lo que llega de otra persona no es de fiar: se comprueba todo y se recorta. */
+  function descifrar(s) {
+    const m = String(s).match(/(?:#t=|RONIN-TURNOS:)?([A-Za-z0-9_-]{20,})\s*$/); if (!m) return null;
+    try {
+      const o = JSON.parse(de64(m[1])); const corto = (x, n) => String(x == null ? '' : x).replace(/[\r\n]+/g, ' ').trim().slice(0, n);
+      if (o.v !== 1 || !esDia(o.d) || typeof o.c !== 'string' || o.c.length > 400 || !Array.isArray(o.t)) return null;
+      const p = { nombre: limpio(corto(o.n, 30)), tipos: {}, dias: {}, resto: [], desde: o.d }; if (!p.nombre) return null;
+      for (const [k, n, h] of o.t.slice(0, 12)) if (/^\p{L}$/u.test(k)) p.tipos[k.toUpperCase()] = { n: corto(n, 20).replace(/,/g, ' ') || k, h: corto(h, 24) };
+      [...o.c].forEach((c, i) => { if (/^\p{L}$/u.test(c)) p.dias[mas(o.d, i)] = c.toUpperCase(); });
+      return p;
+    } catch (e) { return null; }
+  }
+  /** Nombre que vale como nombre de archivo en cualquier sistema y en Obsidian. */
+  const limpio = s => String(s).replace(/[\\/:*?"<>|#^[\]\n\r]/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '').slice(0, 30);
+
+  /** Repite los `n` días que empiezan en `desde`, a continuación, hasta `hasta`. */
+  function repetir(dias, desde, n, hasta) {
+    const r = { ...dias };
+    for (let d = mas(desde, n), i = 0; d <= hasta && i < 800; d = mas(d, 1), i++) { const c = dias[mas(desde, i % n)]; if (c) r[d] = c; else delete r[d]; }
+    return r;
+  }
+
+  const horas = h => { const m = String(h).match(/(\d{1,2}):(\d{2})\D+(\d{1,2}):(\d{2})/); return m ? m.slice(1).map(Number) : null; };
+  /** Archivo .ics con hora local, que entienden el Calendario del iPhone y el de Google. */
+  function ics(p, desde) {
+    const e = s => String(s).replace(/[\\;,]/g, x => '\\' + x).replace(/\n/g, ' '); const q = s => s.replace(/-/g, '');
+    const l = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//93 Ronins//Turnos//ES'];
+    for (const d of Object.keys(p.dias).sort()) {
+      if (d < desde) continue; const c = p.dias[d], t = p.tipos[c] || { n: c, h: '' }, h = horas(t.h);
+      l.push('BEGIN:VEVENT', `UID:${q(d)}-${encodeURIComponent(p.nombre)}@turnos.93ronins`, `DTSTAMP:${q(d)}T000000Z`);
+      if (h) { const fin = h[2] * 60 + h[3] <= h[0] * 60 + h[1] ? mas(d, 1) : d; l.push(`DTSTART:${q(d)}T${dos(h[0])}${dos(h[1])}00`, `DTEND:${q(fin)}T${dos(h[2])}${dos(h[3])}00`); }
+      else l.push(`DTSTART;VALUE=DATE:${q(d)}`, `DTEND;VALUE=DATE:${q(mas(d, 1))}`);
+      l.push(`SUMMARY:${e(t.n)} · ${e(p.nombre)}`, 'END:VEVENT');
+    }
+    return l.concat('END:VCALENDAR').join('\r\n') + '\r\n';
+  }
+  const N = { TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
+  if (typeof module !== 'undefined') module.exports = N; else raiz.Nucleo = N;
+})(this);

@@ -14,7 +14,7 @@ function h(tag, at = {}, ...hijos) {
 
 // En el iPhone, Safari y la app de la pantalla de inicio guardan cada uno lo suyo, y Safari borra lo que no se abre en unos días.
 const IPHONE = !A && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
-let S = { yo: '', gente: {}, ocultos: [], tema: 'glass', color: '#e0484f' }, ym, pincel = 'ver', sel = null;
+let S = { yo: '', gente: {}, ocultos: [], tema: 'glass', color: '#e0484f' }, ym, pincel = 'ver', sel = null, vista = 'turnos';
 const hoy = () => N.iso(new Date());
 const mio = () => S.gente[S.yo];
 
@@ -30,6 +30,7 @@ function cargar() {
 }
 /** Guarda lo de una persona (o solo los ajustes, sin nombre). */
 function guardar(quien) {
+  if (quien === S.yo && J.activo()) setTimeout(poner, 1500);
   if (A) { A.ajustes(S.yo, JSON.stringify(S.ocultos)); if (quien && !A.guardar(quien, N.escribir(S.gente[quien]))) { avisar('La nota ha cambiado fuera de aquí o no se puede guardar. Se ha vuelto a leer.'); cargar(); pintar(); } return; }
   const g = {}; for (const k in S.gente) g[k] = N.escribir(S.gente[k]);
   try { localStorage.setItem('turnos', JSON.stringify({ yo: S.yo, ocultos: S.ocultos, tema: S.tema, color: S.color, gente: g })); } catch (e) { avisar('El navegador no deja guardar.'); }
@@ -50,6 +51,7 @@ const letra = c => h('span', { class: 'let ' + c, 'aria-hidden': 'true' }, c);
 function pintar() {
   vestir(); const app = $('#app');
   if (!S.yo) { app.replaceChildren(bienvenida()); return; }
+  if (vista === 'juntos') { app.replaceChildren(...vistaJuntos().flat().filter(Boolean)); return; }
   const yo = mio(), [a, m] = ym, primero = new Date(a, m, 1, 12), hueco = (primero.getDay() + 6) % 7, n = new Date(a, m + 1, 0).getDate(), otros = visibles(), H = hoy();
   const rej = h('div', { class: 'rej' }, [...'LMXJVSD'].map(x => h('span', {}, x)), Array.from({ length: hueco }, () => h('span')));
   for (let d = 1; d <= n; d++) {
@@ -69,11 +71,11 @@ function pintar() {
         return h('div', { class: 'it' }, h('div', {}, 'Turnos de ' + k, h('small', {}, hasta(S.gente[k]))), h('button', { class: 'red', 'aria-label': 'Quitar a ' + k, onclick: () => quitar(k) }, '×'),
           h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': 'Ver los turnos de ' + k, onclick: () => { S.ocultos = on ? [...S.ocultos, k] : S.ocultos.filter(x => x !== k); guardar(); pintar(); } }, h('span', { class: 'int', css: 'display:block' }))); })),
     h('div', { class: 'fila', css: 'margin-top:12px' }, h('button', { class: 'btn pri ancho', onclick: compartir }, 'Compartir los míos'), h('button', { class: 'btn ancho', onclick: () => pegar() }, 'Añadir a alguien')));
-  app.replaceChildren(h('div', { class: 'cab' }, h('h1', {}, 'Turnos'), h('button', { class: 'red', 'aria-label': 'Ajustes', onclick: ajustes }, '⚙')), cal, lado);
+  app.replaceChildren(h('div', { class: 'cab' }, h('h1', {}, 'Turnos'), h('button', { class: 'red', 'aria-label': 'Ajustes', onclick: ajustes }, '⚙')), ...(J.activo() ? [pestanas()] : []), cal, lado);
 }
 const hasta = p => { const u = Object.keys(p.dias).sort().pop(); return u ? 'Hasta el ' + largo(u).replace(/^\S+ /, '') : 'Sin turnos'; };
 function detalle(k) {
-  const f = [[S.yo, 'Yo'], ...visibles().map(o => [o, o])].map(([o, t]) => { const p = S.gente[o], c = p.dias[k]; return h('div', { class: 'it' }, c ? letra(c) : h('span', { class: 'let', css: 'background:none' }), h('div', {}, t, h('small', {}, c ? nombreTipo(p, c) : 'Libre'))); });
+  const f = [[S.yo, 'Yo'], ...visibles().map(o => [o, o])].map(([o, t]) => { const p = S.gente[o], c = p.dias[k]; return h('div', { class: 'it' }, c ? letra(c) : h('span', { class: 'let', css: 'background:none' }), h('div', {}, t, h('small', {}, c ? nombreTipo(p, c) : 'Libre'))); }).concat(eventosDe(k).map(e => h('div', { class: 'it' }, h('span', { class: 'let', 'aria-hidden': 'true' }, '·'), h('div', {}, e.x, h('small', {}, [e.h && 'A las ' + e.h, e.g].filter(Boolean).join(', '))))));
   return h('div', {}, h('h2', {}, largo(k)[0].toUpperCase() + largo(k).slice(1)), h('div', { class: 'panel' }, f));
 }
 function mover(d) { const f = new Date(ym[0], ym[1] + d, 1); ym = [f.getFullYear(), f.getMonth()]; sel = null; pintar(); }
@@ -103,7 +105,7 @@ async function compartir() {
 function pegar(s = '') {
   const t = h('textarea', { rows: 4, 'aria-label': 'Enlace o código' }); t.value = s;
   hoja(h('h2', {}, 'Añadir a alguien'), h('p', { class: 'nota' }, 'Pega el enlace o el código que te haya mandado. Si ya la tienes, se actualiza.'), t,
-    h('div', { class: 'fila', css: 'margin-top:12px' }, h('button', { class: 'btn ancho', onclick: cerrar }, 'Cancelar'), h('button', { class: 'btn pri ancho', onclick: () => sumar(N.descifrar(t.value)) }, 'Añadir')));
+    h('div', { class: 'fila', css: 'margin-top:12px' }, h('button', { class: 'btn ancho', onclick: cerrar }, 'Cancelar'), h('button', { class: 'btn pri ancho', onclick: () => { const u = G.leerEnlace(t.value); u && J.activo() ? entrar(u, t.value.trim()) : sumar(N.descifrar(t.value)); } }, 'Añadir')));
 }
 /** Enseña quién es antes de guardar nada. */
 function sumar(p) {
@@ -122,7 +124,7 @@ function quitar(k) {
     h('div', { class: 'fila', css: 'margin-top:12px' }, h('button', { class: 'btn ancho', onclick: cerrar }, 'Cancelar'), h('button', { class: 'btn pri ancho', onclick: () => { if (A && !A.borrar(k)) { cerrar(); return avisar('No se ha podido borrar.'); } delete S.gente[k]; S.ocultos = S.ocultos.filter(x => x !== k); guardar(); cerrar(); pintar(); } }, 'Quitar')));
 }
 /** Un enlace compartido llega en la parte de la dirección que nunca se manda al servidor. */
-function recibir() { const m = location.hash; if (!m.startsWith('#t=')) return; history.replaceState(null, '', location.pathname + location.search); if (S.yo) sumar(N.descifrar(m)); }
+function recibir() { const m = location.hash, u = J.activo() && G.leerEnlace(m); if (!S.yo || !u && !m.startsWith('#t=')) return; const todo = location.href; history.replaceState(null, '', location.pathname + location.search); u ? entrar(u, todo) : sumar(N.descifrar(m)); }
 
 function ajustes() {
   const yo = mio(), filas = Object.entries(yo.tipos).map(([c, t]) => tipo(c, t)), caja = h('div', {}, filas);
@@ -139,7 +141,7 @@ function ajustes() {
     h('h2', {}, 'Calendario del móvil'), h('p', { class: 'nota' }, 'Un archivo con tus turnos desde hoy, para abrirlo con el calendario. Si luego cambias algo, hay que pasarlo otra vez.'), h('button', { class: 'btn', onclick: () => archivo('turnos.ics', N.ics(yo, hoy())) }, 'Pasar al calendario'),
     !A && [h('h2', {}, 'Aspecto'), h('div', { class: 'fila' }, [['classic', 'Clásico'], ['glass', 'Glass'], ['ronin', 'Ronin']].map(([k, t]) => h('button', { class: 'chip' + (S.tema === k ? ' on' : ''), 'aria-pressed': String(S.tema === k), onclick: () => { S.tema = k; guardar(); pintar(); ajustes(); } }, t))),
       h('div', { class: 'fila', css: 'margin-top:14px;gap:14px' }, ACENTOS.map(([t, c]) => h('button', { class: 'col', css: '--c:' + c, 'aria-label': t, 'aria-pressed': String(S.color === c), onclick: () => { S.color = c; guardar(); pintar(); ajustes(); } })))],
-    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.0 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
+    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.2 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL). QR: Kazuhiko Arase (MIT).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
 }
 function archivo(n, s) {
   if (A) return A.archivo(n, s);
@@ -147,10 +149,10 @@ function archivo(n, s) {
 }
 
 /** La app Tareas la llama al volver a primer plano: la carpeta puede haber cambiado. */
-window.refrescar = () => { if (!$('#hoja').open) { cargar(); pintar(); } };
+window.refrescar = () => { if (!$('#hoja').open) { cargar(); pintar(); poner(); } };
 $('#hoja').addEventListener('click', e => { if (e.target.id === 'hoja') cerrar(); });
 { const d = new Date(); ym = [d.getFullYear(), d.getMonth()]; }
-cargar(); pintar(); recibir();
+cargar();
 window.addEventListener('hashchange', recibir);
 window.addEventListener('storage', e => { if (e.key === 'turnos') refrescar(); });
 if (!A && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

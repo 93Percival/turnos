@@ -8,7 +8,7 @@
   const mas = (s, n) => { const d = fecha(s); d.setDate(d.getDate() + n); return iso(d); };
   const esDia = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && iso(fecha(s)) === s;
 
-  // Horas solo para un día, y color de un tipo: «2026-12-12 M 10:00 a 15:00» y «M: Mañana, 6:00 a 14:00 #80d4d9».
+  // Horas solo para un día, y color de un tipo: «2026-12-12 M 10:00 a 15:00» y «M: Mañana, 6:00 a 14:00 #80d4d9 descanso 30» (minutos que no se cuentan).
   const HORAS = /^\d{1,2}:\d{2} a \d{1,2}:\d{2}$/, COLOR = /^#[0-9a-f]{6}$/;
   /** Las horas de ese día: las suyas, o las de su turno. */
   const hora = (p, d) => (p.horas || {})[d] || (p.tipos[p.dias[d]] || {}).h || '';
@@ -21,14 +21,14 @@
       let m;
       if ((m = l.match(/^# Turnos de (.+)$/))) { if (!p.nombre) p.nombre = m[1].trim(); }
       else if ((m = l.match(/^(\d{4}-\d{2}-\d{2}) (\p{L})(?: (\d{1,2}:\d{2} a \d{1,2}:\d{2}))?\s*$/u)) && esDia(m[1])) { p.dias[m[1]] = m[2].toUpperCase(); if (m[3]) p.horas[m[1]] = m[3]; }
-      else if ((m = l.match(/^(\p{L}): ([^,]+?)(?:, (.*?))?(?: (#[0-9a-f]{6}))?$/u))) p.tipos[m[1].toUpperCase()] = { n: m[2].trim(), h: (m[3] || '').trim(), ...(m[4] && { c: m[4] }) };
+      else if ((m = l.match(/^(\p{L}): ([^,]+?)(?:, (.*?))?(?: (#[0-9a-f]{6}))?(?: descanso (\d{1,3}))?$/u))) p.tipos[m[1].toUpperCase()] = { n: m[2].trim(), h: (m[3] || '').trim(), ...(m[4] && { c: m[4] }), ...(Number(m[5]) && { b: Number(m[5]) }) };
       else if (l.trim()) p.resto.push(l);
     }
     if (!Object.keys(p.tipos).length) p.tipos = TIPOS();
     return p;
   }
   function escribir(p) {
-    const t = Object.entries(p.tipos).map(([c, x]) => `${c}: ${x.n}${x.h ? ', ' + x.h : ''}${x.c ? ' ' + x.c : ''}`);
+    const t = Object.entries(p.tipos).map(([c, x]) => `${c}: ${x.n}${x.h ? ', ' + x.h : ''}${x.c ? ' ' + x.c : ''}${x.b ? ' descanso ' + x.b : ''}`);
     const d = Object.keys(p.dias).sort().map(k => `${k} ${p.dias[k]}${(p.horas || {})[k] ? ' ' + p.horas[k] : ''}`);
     return [`# Turnos de ${p.nombre}`, ...t, '', ...d, ...(p.resto && p.resto.length ? ['', ...p.resto] : [])].join('\n') + '\n';
   }
@@ -41,7 +41,7 @@
     const ult = Object.keys(p.dias).sort().pop() || desde; let c = '';
     for (let d = desde, i = 0; d <= ult && i < 400; d = mas(d, 1), i++) c += p.dias[d] || '.';
     const x = Object.fromEntries(Object.entries(p.horas || {}).filter(([d]) => d >= desde && d <= ult && p.dias[d]).sort());
-    return a64(JSON.stringify({ v: 1, n: p.nombre, t: Object.entries(p.tipos).map(([k, x]) => [k, x.n, x.h, ...(x.c ? [x.c] : [])]), d: desde, c, ...(Object.keys(x).length && { x }) }));
+    return a64(JSON.stringify({ v: 1, n: p.nombre, t: Object.entries(p.tipos).map(([k, x]) => [k, x.n, x.h, ...(x.c || x.b ? [x.c || ''] : []), ...(x.b ? [x.b] : [])]), d: desde, c, ...(Object.keys(x).length && { x }) }));
   }
   /** Lo que llega de otra persona no es de fiar: se comprueba todo y se recorta. */
   function descifrar(s) {
@@ -50,7 +50,7 @@
       const o = JSON.parse(de64(m[1])); const corto = (x, n) => String(x == null ? '' : x).replace(/[\r\n]+/g, ' ').trim().slice(0, n);
       if (o.v !== 1 || !esDia(o.d) || typeof o.c !== 'string' || o.c.length > 400 || !Array.isArray(o.t)) return null;
       const p = { nombre: limpio(corto(o.n, 30)), tipos: {}, dias: {}, horas: {}, resto: [], desde: o.d }; if (!p.nombre) return null;
-      for (const [k, n, h, q] of o.t.slice(0, 12)) if (/^\p{L}$/u.test(k)) p.tipos[k.toUpperCase()] = { n: corto(n, 20).replace(/,/g, ' ') || k, h: corto(h, 24), ...(COLOR.test(q) && { c: q }) };
+      for (const [k, n, h, q, b] of o.t.slice(0, 12)) if (/^\p{L}$/u.test(k)) p.tipos[k.toUpperCase()] = { n: corto(n, 20).replace(/,/g, ' ') || k, h: corto(h, 24), ...(COLOR.test(q) && { c: q }), ...(Number.isInteger(b) && b > 0 && b <= 600 && { b }) };
       [...o.c].forEach((c, i) => { if (/^\p{L}$/u.test(c)) p.dias[mas(o.d, i)] = c.toUpperCase(); });
       for (const [d, h] of Object.entries(o.x || {}).slice(0, 400)) if (p.dias[d] && HORAS.test(h)) p.horas[d] = h;
       return p;
@@ -93,6 +93,16 @@
     const l = []; for (const p of ps) { const o = ocupado(p, d); if (!o) return null; l.push(...o); }
     const r = []; let t = 420; for (const [a, b] of l.sort((x, y) => x[0] - y[0])) { if (a - t >= 60) r.push([t, a]); t = Math.max(t, b); } if (1440 - t >= 60) r.push([t, 1440]); return r;
   }
-  const N = { hora, pon, HORAS, sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
+  /** Minutos trabajados con esas horas, sin el descanso de su turno. null si no tiene horas. */
+  function minutos(x, t) { const h = horas(x); if (!h) return null; let m = h[2] * 60 + h[3] - h[0] * 60 - h[1]; if (m <= 0) m += 1440; const b = (t || {}).b || 0; return b < m ? m - b : m; }
+  /** Lo trabajado entre dos días, los dos incluidos. Una noche cuenta entera en el día en que empieza. `sin`: turnos sin horas. */
+  function suma(p, desde, hasta) { let m = 0, sin = 0; for (const [d, c] of Object.entries(p.dias)) if (d >= desde && d <= hasta) { const x = minutos(hora(p, d), p.tipos[c]); if (x == null) sin++; else m += x; } return { m, sin }; }
+  /** El turno que mejor encaja con unas horas: el que las tiene iguales, o el que empieza más cerca. */
+  function tipoPara(p, x) {
+    const h = horas(x); let mejor = Object.keys(p.tipos)[0], dist = Infinity;
+    for (const [c, t] of Object.entries(p.tipos)) { const v = horas(t.h); if (!v || !h) continue; if (String(v) === String(h)) return c; const a = Math.abs(v[0] * 60 + v[1] - h[0] * 60 - h[1]), q = Math.min(a, 1440 - a); if (q < dist) { dist = q; mejor = c; } }
+    return mejor;
+  }
+  const N = { minutos, suma, tipoPara, hora, pon, HORAS, sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
   if (typeof module !== 'undefined') module.exports = N; else raiz.Nucleo = N;
 })(this);

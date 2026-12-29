@@ -75,9 +75,15 @@ dialog h2:first-child { margin-top: 0; }
 .let.libre { background: #4fae7b; color: #0c0c0e; } .let.duda { background: none; border: 1px dashed var(--t2); color: var(--t2); }
 
 .rej { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .rej.pinta { touch-action: none; } .rej.pinta .dia { border-style: dashed; }
-.dia small { position: absolute; right: 4px; top: 5px; font-size: 10.5px; color: var(--t2); }
+.dia small { position: absolute; right: 4px; top: 6px; font-size: 9.5px; color: var(--t2); }
 .edi { margin-top: 12px; } .edi .nota { margin: 8px 6px 0; }
 .barra { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 8px); z-index: 3; margin-top: 12px; padding: 12px; border: 1px solid var(--borde); border-radius: var(--r); background: var(--hoja); } .barra .nota { margin: 0 0 10px; }
 .chip:has(.let) { display: inline-flex; align-items: center; gap: 7px; } .chip .let { flex: none; } .btn:disabled { opacity: .45; }
 .horas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
 .tipo { grid-template-columns: 46px 1fr 1.25fr 44px; } .tipo .col { width: 44px; height: 44px; border: 1px solid var(--linea); color: var(--t); font: 600 15px Grotesk; } .tipo .fila { grid-column: 1 / -1; padding: 4px 0 8px; gap: 8px; } .tipo .fila[hidden] { display: none; }
+
+.sem { margin-top: 12px; } .sem > div { display: grid; grid-template-columns: 38px 44px 1fr 1fr; gap: 6px; align-items: center; padding: 4px; border-radius: var(--r2); border: 1px solid transparent; } .sem > .va { border-color: var(--a); background: #ffffff0d; }
+.sem span { font-size: 13px; color: var(--t2); line-height: 1.2; } .sem span b { display: block; font-size: 18px; color: var(--t); } .sem .tip { width: 44px; height: 44px; display: grid; place-items: center; } .sem .let { font-size: 13px; } .sem input { min-width: 0; padding: 6px 8px; }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .tres strong { display: block; font-size: 22px; line-height: 1.25; } .tres small { display: block; font-size: 12.5px; color: var(--t2); }
+.cuenta + .cuenta { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--linea); } .cuenta > b { display: block; margin-bottom: 6px; } .cuenta .nota { margin: 8px 0 0; }
+.sem input::-webkit-calendar-picker-indicator { display: none; } .sem input { font-size: 16px; text-align: center; }

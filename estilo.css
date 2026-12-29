@@ -51,12 +51,14 @@ h2 { font: 500 17px/1.2 var(--tit); margin: 22px 6px 10px; }
 [aria-checked=true] .int { background: var(--a); } [aria-checked=true] .int::before { transform: translateX(19px); background: var(--ta); }
 input[type=text], input[type=date], input[type=number], textarea { width: 100%; min-height: 46px; border-radius: var(--r2); border: 1px solid var(--borde); background: #00000055; padding: 8px 12px; font-size: 16px; color: var(--t); color-scheme: dark; font-family: inherit; }
 label { display: block; font-size: 13px; color: var(--t2); margin: 10px 2px; } label input { margin-top: 5px; color: var(--t); }
-dialog { width: min(100%, 560px); max-width: 100%; margin: auto auto 0; border: 1px solid var(--borde); border-radius: var(--r) var(--r) 0 0; background: var(--hoja); color: var(--t); padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); max-height: 88vh; overflow: auto; }
+dialog { width: min(100%, 560px); max-width: 100%; margin: auto auto 0; border: 1px solid var(--borde); border-radius: var(--r) var(--r) 0 0; background: var(--hoja); color: var(--t); padding: 18px 16px calc(env(safe-area-inset-bottom) + 18px); max-height: calc(var(--alto, 100vh) * .9); overflow: auto; font-size: 17px; line-height: 1.4; }
+dialog h2 { font-size: 20px; } dialog .nota, dialog .it small, dialog label { font-size: 15px; } dialog .btn { padding: 8px 14px; } dialog .btn, dialog h2 { overflow-wrap: anywhere; }
+[data-t=ronin] dialog h2::after { margin-top: 5px; }
 dialog::backdrop { background: #000a; }
 dialog h2:first-child { margin-top: 0; }
 .col { width: 38px; height: 38px; border-radius: 11px; background: var(--c); } .col[aria-pressed=true] { outline: 2px solid var(--t); outline-offset: 3px; }
 .tipo { display: grid; grid-template-columns: 52px 1fr 1.25fr; gap: 6px; margin-bottom: 6px; } .tipo input { padding: 6px 9px; }
-#aviso { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translate(-50%, 30px); max-width: 90vw; background: #2a2a2f; border-radius: 14px; padding: 12px 16px; opacity: 0; pointer-events: none; transition: .2s; z-index: 9; }
+#aviso { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 20px); transform: translate(-50%, 30px); width: max-content; max-width: min(92vw, 520px); background: #2a2a2f; color: var(--t); border: 1px solid var(--borde); border-radius: 14px; padding: 14px 18px; font-size: 16.5px; line-height: 1.4; overflow-wrap: anywhere; opacity: 0; pointer-events: none; transition: .2s; z-index: 9; }
 #aviso.ver { opacity: 1; transform: translate(-50%, 0); }
 @media (min-width: 900px) { main { max-width: 1040px; display: grid; grid-template-columns: 1.6fr 1fr; gap: 0 22px; } .cab { grid-column: 1 / -1; } .dia { aspect-ratio: 1.15; } dialog { margin: auto; border-radius: var(--r); } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -65,3 +67,9 @@ dialog h2:first-child { margin-top: 0; }
 .ck { width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--t2); flex: none; font-weight: 700; position: relative; } .ck::after { content: ""; position: absolute; inset: -9px; } .ck[aria-checked=true] { background: var(--a); border-color: var(--a); color: var(--ta); }
 .txt { flex: 1; min-width: 0; min-height: 44px; text-align: left; overflow-wrap: anywhere; } .txt.ya { color: var(--t2); text-decoration: line-through; } .txt small { display: inline-block; width: 100%; }
 .qr { display: block; width: min(100%, 300px); margin: 12px auto; border-radius: var(--r2); image-rendering: pixelated; }
+.ver { margin: 0 0 12px; }
+.dia.dos { aspect-ratio: 1 / 1.45; } .filas { position: absolute; inset: 22px 3px 3px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
+.filas u { display: block; height: 17px; border-radius: 5px; background: var(--c); color: #0c0c0e; font: 600 12px/17px Grotesk; text-align: center; text-decoration: none; overflow: hidden; white-space: nowrap; }
+.filas u:first-child { color: var(--ta); } .filas u.nada { background: #ffffff10; }
+.dia.libran { background: color-mix(in srgb, #4fae7b 30%, transparent); border-color: #4fae7b; } .filas em { font: 600 11.5px/1.2 Grotesk; text-align: center; color: #bfe9d1; padding-bottom: 6px; }
+.let.libre { background: #4fae7b; color: #0c0c0e; } .let.duda { background: none; border: 1px dashed var(--t2); color: var(--t2); }

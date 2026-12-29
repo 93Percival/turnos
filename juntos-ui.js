@@ -3,7 +3,9 @@
 const J = Juntos, G = Grupo; let grupos = [], cual = null, trayendo = null;
 const web = () => A ? A.base() : location.origin + location.pathname, ahora = () => grupos.find(g => g.id === cual) || grupos[0];
 const bien = async f => { try { return await f(); } catch (e) { console.warn(e); avisar(e.message || 'Algo ha fallado.'); return null; } };
-const cambia = (g, f) => bien(async () => { try { return await f() ?? true; } finally { await J.guardar(g); pintar(); } });
+// De uno en uno: lo que se cambia mientras se trae lo de los demás no se pierde.
+let cola = Promise.resolve(); const turno = f => { const r = cola.then(f); cola = r.catch(() => {}); return r; };
+const cambia = (g, f) => turno(() => bien(async () => { try { return await f() ?? true; } finally { await J.guardar(g); pintar(); } }));
 const pie = (...b) => h('div', { class: 'fila', css: 'margin-top:14px' }, b);
 const boton = (t, f, c = 'btn ancho') => h('button', { class: c, onclick: f }, t);
 const corto = d => largo(d).replace(/^\S+ /, '');
@@ -60,7 +62,8 @@ const hace = t => { const m = Math.round((Date.now() - t) / 60000); return m < 5
 function gente(g) {
   const coche = J.meta(g).c === 'vehiculo';
   return h('section', {}, h('h2', {}, 'Quién está'), h('div', { class: 'panel' }, g.gente.map(m => h('div', { class: 'it' }, h('div', {}, m.id === g.yo ? m.nombre + ' (tú)' : m.nombre, h('small', {}, [m.admin && 'Administra', m.id !== g.yo && 'Visto: ' + hace(m.visto).toLowerCase()].filter(Boolean).join('. '))), g.admin && m.id !== g.yo && boton('Quitar', () => echar(g, m), 'btn'))),
-    !coche && h('div', { class: 'it' }, h('div', {}, 'Pasar mis turnos', h('small', {}, 'Se actualizan solos para el grupo')), h('button', { role: 'switch', 'aria-checked': String(!!g.turnos), 'aria-label': 'Pasar mis turnos al grupo', onclick: () => { g.turnos = !g.turnos; cambia(g, () => misTurnos(g)); } }, h('span', { class: 'int', css: 'display:block' })))),
+    !coche && h('div', { class: 'it' }, h('div', {}, 'Pasar mis turnos', h('small', {}, 'Se actualizan solos para el grupo')), h('button', { role: 'switch', 'aria-checked': String(!!g.turnos), 'aria-label': 'Pasar mis turnos al grupo', onclick: () => cambia(g, () => { g.turnos = !g.turnos; return misTurnos(g); }) }, h('span', { class: 'int', css: 'display:block' })))),
+    !coche && g.turnos && g.gente.length > 1 && [h('h2', {}, 'Quién puede cambiar mis turnos'), h('div', { class: 'panel' }, g.gente.filter(m => m.id !== g.yo).map(m => { const on = (g.edita || []).includes(m.id); return h('div', { class: 'it' }, h('div', {}, m.nombre, h('small', {}, on ? 'Puede cambiarlos. Te llega un aviso' : 'Solo los ve')), h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': `${m.nombre} puede cambiar mis turnos`, onclick: () => cambia(g, () => { g.edita = [...(g.edita || []).filter(x => x !== m.id), ...(on ? [] : [m.id])]; return misTurnos(g); }) }, h('span', { class: 'int', css: 'display:block' }))); }))],
     pie(g.admin && boton('Invitar', () => invitar(g), 'btn pri ancho'), !A && 'PushManager' in window && Notification.permission !== 'granted' && boton('Avisarme de los cambios', activarAvisos, 'btn pri ancho'), boton(g.admin ? 'Borrar grupo' : 'Salir', () => hoja(h('h2', {}, g.admin ? '¿Borrar el grupo?' : '¿Salir del grupo?'), h('p', { class: 'nota' }, g.admin ? 'Se borra para todos y no se puede recuperar.' : 'Para volver te tendrán que invitar otra vez.'), pie(boton('Cancelar', cerrar), boton(g.admin ? 'Borrar' : 'Salir', () => { cerrar(); bien(async () => { await (g.admin ? G.borrar(g) : G.quitar(g, g.yo)); await dejar(g); }); }, 'btn pri ancho'))), 'btn')),
     !A && !('PushManager' in window) && IPHONE && h('p', { class: 'nota' }, 'Para recibir avisos en el iPhone: Compartir, «Añadir a pantalla de inicio», y entra desde ahí.'));
 }
@@ -71,7 +74,7 @@ function crearGrupo() {
   const [l, i] = campo('Nombre del grupo', { maxlength: 40, placeholder: 'Casa, Trabajo…' });
   hoja(h('h2', {}, 'Crear un grupo'), l, h('p', { class: 'nota' }, 'Solo tú podrás invitar y quitar gente.'), pie(boton('Cancelar', cerrar), boton('Crear', async e => {
     const n = i.value.replace(/\s+/g, ' ').trim(); if (!n) return i.focus(); const b = e.currentTarget; b.disabled = true;
-    await bien(async () => { const k = A.dueno(); await G.dueno(k); const g = await G.crear(k, S.yo); grupos.push(g); cual = g.id; await J.guardar(g); await G.poner(g, 'meta', { t: 'meta', n, c: 'calendario' }, true); await G.traer(g); await J.guardar(g); cerrar(); pintar(); }); b.disabled = false;
+    await turno(() => bien(async () => { const k = A.dueno(); await G.dueno(k); const g = await G.crear(k, S.yo); grupos.push(g); cual = g.id; await J.guardar(g); await G.poner(g, 'meta', { t: 'meta', n, c: 'calendario' }, true); await G.traer(g); await J.guardar(g); cerrar(); pintar(); })); b.disabled = false;
   }, 'btn pri ancho')));
 }
 const invitar = g => bien(async () => {
@@ -86,7 +89,7 @@ async function mandar(u, t) {
 function entrar(e, enlace) {
   if (grupos.some(g => g.id === e.id && !g.fuera)) { cerrar(); vista = 'juntos'; cual = e.id; pintar(); return avisar('Ya estás en ese grupo.'); }
   hoja(h('h2', {}, 'Te han invitado a un grupo'), h('p', { class: 'nota' }, `Entrarás como ${S.yo}. Los demás verán tu nombre y cuándo has entrado.`), IPHONE && h('p', { class: 'nota' }, 'En el iPhone, mejor desde la pantalla de inicio: toca Compartir, «Añadir a pantalla de inicio», ábrela ahí, y en Juntos pega este enlace.'),
-    pie(boton('Cancelar', cerrar), IPHONE && boton('Copiar enlace', () => mandar(enlace, 'Invitación')), boton('Entrar', async ev => { const b = ev.currentTarget; b.disabled = true; await bien(async () => { const g = await G.unir(e, S.yo); grupos = [...grupos.filter(x => x.id !== g.id), g]; cual = g.id; vista = 'juntos'; await J.guardar(g); await G.traer(g); await J.guardar(g); suyos(g); cerrar(); pintar(); if (Notification?.permission === 'granted') await activarAvisos(); }); b.disabled = false; }, 'btn pri ancho')));
+    pie(boton('Cancelar', cerrar), IPHONE && boton('Copiar enlace', () => mandar(enlace, 'Invitación')), boton('Entrar', async ev => { const b = ev.currentTarget; b.disabled = true; await turno(() => bien(async () => { const g = await G.unir(e, S.yo); grupos = [...grupos.filter(x => x.id !== g.id), g]; cual = g.id; vista = 'juntos'; await J.guardar(g); await G.traer(g); await J.guardar(g); suyos(g); cerrar(); pintar(); if (Notification?.permission === 'granted') await activarAvisos(); })); b.disabled = false; }, 'btn pri ancho')));
 }
 
 async function activarAvisos() {
@@ -99,20 +102,32 @@ async function activarAvisos() {
 
 /** Mis turnos van al grupo solo cuando han cambiado. */
 async function misTurnos(g) {
-  const id = 'turnos-' + g.yo, c = g.turnos ? N.codigo(mio(), hoy()) : null, ya = g.cosas[id]?.o; if ((ya?.c || null) === c) return;
-  await G.poner(g, id, c && { t: 'turnos', c });
+  const id = 'turnos-' + g.yo, c = g.turnos ? N.codigo(mio(), hoy()) : null, ya = g.cosas[id]?.o, e = (g.edita || []).filter(x => g.gente.some(m => m.id === x)); if ((ya?.c || null) === c && (!c || String(ya.e || '') === String(e))) return;
+  await G.poner(g, id, c && { t: 'turnos', c, e });
+}
+/** En qué grupo me deja esa persona cambiar sus turnos. */
+const permiso = n => { for (const g of grupos) if (!g.fuera) for (const [id, c] of Object.entries(g.cosas)) if (c.o?.t === 'turnos' && id === 'turnos-' + c.por && Array.isArray(c.o.e) && c.o.e.includes(g.yo) && N.descifrar(c.o.c)?.nombre === n) return { g, id: c.por }; return null; };
+/** Le cambia un día. Se ve ya aquí y su aparato lo apunta al abrirse. */
+const cambiarle = (n, d, c) => { const x = permiso(n); if (!x) return avisar(n + ' ya no te deja cambiar sus turnos.'); return cambia(x.g, async () => { await G.poner(x.g, `cambio-${x.id}-${d}`, { t: 'cambio', p: x.id, d, c, n: S.gente[n].tipos[c]?.n || '' }); suyos(x.g); }); };
+/** Lo que me han cambiado otros, si les he dado permiso. Primero se publican mis turnos y luego se quita el recado. */
+async function recados(g) {
+  const l = Object.entries(g.cosas).filter(([id, c]) => c.o?.t === 'cambio' && c.o.p === g.yo && id === `cambio-${g.yo}-${c.o.d}`); if (!l.length) return; let toca = false;
+  for (const [, c] of l) if (g.turnos && (g.edita || []).includes(c.por) && N.esDia(c.o.d) && (!c.o.c || mio().tipos[c.o.c])) { if (c.o.c) mio().dias[c.o.d] = c.o.c; else delete mio().dias[c.o.d]; toca = true; }
+  if (toca) guardar(S.yo); await misTurnos(g); for (const [id] of l) await G.poner(g, id, null, true).catch(e => { if (e.status !== 409) throw e; });
 }
 /** Los turnos que pasan los demás se ven en la pestaña Turnos como los de cualquiera. */
 function suyos(g) {
   for (const [id, c] of Object.entries(g.cosas)) if (c.o?.t === 'turnos' && id === 'turnos-' + c.por && c.por !== g.yo) {
     const p = N.descifrar(c.o.c); if (!p || p.nombre === S.yo) continue; const ya = S.gente[p.nombre], antes = ya ? Object.fromEntries(Object.entries(ya.dias).filter(([d]) => d < p.desde)) : {}, n = { nombre: p.nombre, tipos: p.tipos, dias: { ...antes, ...p.dias }, resto: ya ? ya.resto : [] };
+    // Lo que se le ha cambiado y su aparato aún no ha apuntado.
+    for (const x of Object.values(g.cosas)) if (x.o?.t === 'cambio' && x.o.p === c.por && Array.isArray(c.o.e) && c.o.e.includes(x.por) && N.esDia(x.o.d)) { if (p.tipos[x.o.c]) n.dias[x.o.d] = x.o.c; else if (!x.o.c) delete n.dias[x.o.d]; }
     if (!ya || N.escribir(ya) !== N.escribir(n)) { S.gente[p.nombre] = n; guardar(p.nombre); }
   }
 }
 /** Trae lo de los demás y manda lo mío. Solo una vez a la vez. */
-const poner = () => trayendo ||= (async () => {
-  if (!J.activo() || !S.yo) return; try { const n = await J.traer(); grupos = await J.todos(); for (const g of grupos) if (!g.fuera) { suyos(g); if (g.turnos || g.cosas['turnos-' + g.yo]?.o) { await misTurnos(g); await J.guardar(g); } } if (n.length && !document.hidden) avisar(n.length === 1 ? n[0].x : `${n[0].x} y ${n.length - 1} más`); if (!$('#hoja').open) pintar(); } catch (e) { console.warn(e); }
-})().finally(() => { trayendo = null; });
+const poner = () => trayendo ||= turno(async () => {
+  if (!J.activo() || !S.yo) return; try { const n = await J.traer(); grupos = (await J.todos()).map(g => { const ya = grupos.find(x => x.id === g.id); return ya ? Object.assign(ya, g) : g; }); for (const g of grupos) if (!g.fuera) { suyos(g); await recados(g); if (g.turnos || g.cosas['turnos-' + g.yo]?.o) { await misTurnos(g); await J.guardar(g); } } if (n.length && !document.hidden) avisar(n.length === 1 ? n[0].x : `${n[0].x} y ${n.length - 1} más`); if (!$('#hoja').open) pintar(); } catch (e) { console.warn(e); }
+}).finally(() => { trayendo = null; });
 const eventosDe = k => grupos.filter(g => !g.fuera).flatMap(g => Object.values(g.cosas).filter(c => (c.o?.t === 'tarea' || c.o?.t === 'evento') && c.o.d === k).map(c => ({ ...c.o, g: J.nombre(g) }))).sort((a, b) => (a.h || '~').localeCompare(b.h || '~'));
 (async () => { grupos = await J.todos().catch(() => []); if (location.hash === '#juntos') { history.replaceState(null, '', location.pathname); vista = 'juntos'; } pintar(); recibir(); poner(); })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poner(); });

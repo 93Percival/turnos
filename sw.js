@@ -1,10 +1,12 @@
 // Funciona sin conexión. Con conexión, primero la red: así una versión nueva llega al abrir.
 importScripts('grupo.js', 'juntos.js');
-const V = 'turnos-1.2', F = ['./', 'index.html', 'estilo.css', 'nucleo.js', 'qr.js', 'grupo.js', 'juntos.js', 'app.js', 'juntos-ui.js', 'manifest.webmanifest', 'letras/grotesk.woff2', 'letras/serif.woff2', 'img/papel.webp', 'img/ronin_luna.webp', 'img/pincel_linea.webp', 'img/pincel_mancha.webp', 'img/icono-192.png'];
+const V = 'turnos-1.4', F = ['./', 'index.html', 'estilo.css', 'nucleo.js', 'captura.js', 'qr.js', 'grupo.js', 'juntos.js', 'app.js', 'juntos-ui.js', 'manifest.webmanifest', 'letras/grotesk.woff2', 'letras/serif.woff2', 'img/papel.webp', 'img/ronin_luna.webp', 'img/pincel_linea.webp', 'img/pincel_mancha.webp', 'img/icono-192.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(F)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('turnos-') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  // El lector de capturas pesa y no cambia: se baja una vez, al usarlo.
+  if (new URL(e.request.url).pathname.includes('/ocr/')) return e.respondWith(caches.open('lector-1').then(async x => { const y = await x.match(e.request); if (y) return y; const r = await fetch(e.request); if (r.ok) await x.put(e.request, r.clone()); return r; }));
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); } return r; }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || Response.error())));
 });
 // El aviso llega vacío: se mira aquí qué ha cambiado. Hay que enseñar siempre algo, o el teléfono deja de avisar.

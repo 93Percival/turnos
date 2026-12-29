@@ -71,6 +71,19 @@
     }
     return l.concat('END:VCALENDAR').join('\r\n') + '\r\n';
   }
-  const N = { TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
+  /** Se sabe algo de ese día: está entre su primer y su último turno puesto. */
+  const sabe = (p, d) => { const k = Object.keys(p.dias).sort(); return k.length > 0 && d >= k[0] && d <= k[k.length - 1]; };
+  /** Ratos en los que trabaja ese día, en minutos, contando la noche que viene de ayer. null si no se sabe. */
+  function ocupado(p, d) {
+    if (!sabe(p, d)) return null; const r = [];
+    for (const [k, x] of [[mas(d, -1), -1440], [d, 0]]) { const c = p.dias[k]; if (!c) continue; const h = horas((p.tipos[c] || {}).h); if (!h) { if (x) continue; return null; } const a = h[0] * 60 + h[1]; let b = h[2] * 60 + h[3]; if (b <= a) b += 1440; if (b + x > 0) r.push([Math.max(0, a + x), Math.min(1440, b + x)]); }
+    return r;
+  }
+  /** Ratos de una hora o más en que todos libran, desde las 7:00 hasta medianoche. null si de alguien no se sabe. */
+  function libres(ps, d) {
+    const l = []; for (const p of ps) { const o = ocupado(p, d); if (!o) return null; l.push(...o); }
+    const r = []; let t = 420; for (const [a, b] of l.sort((x, y) => x[0] - y[0])) { if (a - t >= 60) r.push([t, a]); t = Math.max(t, b); } if (1440 - t >= 60) r.push([t, 1440]); return r;
+  }
+  const N = { sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
   if (typeof module !== 'undefined') module.exports = N; else raiz.Nucleo = N;
 })(this);

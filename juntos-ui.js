@@ -10,7 +10,7 @@ const pie = (...b) => h('div', { class: 'fila', css: 'margin-top:14px' }, b);
 const boton = (t, f, c = 'btn ancho') => h('button', { class: c, onclick: f }, t);
 const corto = d => largo(d).replace(/^\S+ /, '');
 
-function pestanas() { return h('div', { class: 'fila pes', role: 'group', 'aria-label': 'Parte' }, [['turnos', 'Turnos'], !A && ['comida', 'Comida'], ['juntos', 'Juntos']].filter(Boolean).map(([k, t]) => h('button', { class: 'chip ancho' + (vista === k ? ' on' : ''), 'aria-pressed': String(vista === k), onclick: () => { vista = k; pintar(); if (k !== 'turnos') poner(); } }, t))); }
+function pestanas() { return h('div', { class: 'pes', role: 'group', 'aria-label': 'Parte' }, [['turnos', 'Calendario', 'calendario'], ['informes', 'Informes', 'informes'], ['plantillas', 'Plantillas', 'plantillas'], !A && ['comida', 'Comida', 'comida'], J.activo() && ['juntos', 'Juntos', 'juntos']].filter(Boolean).map(([k, t, i]) => { const on = vista === k || k === 'turnos' && vista === 'anio'; return h('button', { class: on ? 'on' : '', 'aria-pressed': String(on), onclick: () => { vista = k; pintar(); scrollTo(0, 0); if (k === 'juntos') poner(); } }, trazos(DIBUJOS[i]), h('span', {}, t)); })); }
 
 function vistaJuntos() {
   const cab = h('div', { class: 'cab' }, h('h1', {}, 'Juntos'), h('button', { class: 'red', 'aria-label': 'Ajustes', onclick: ajustes }, '⚙')), g = ahora();
@@ -105,32 +105,34 @@ async function misTurnos(g) {
   const id = 'turnos-' + g.yo, c = g.turnos ? N.codigo(mio(), hoy()) : null, ya = g.cosas[id]?.o, e = (g.edita || []).filter(x => g.gente.some(m => m.id === x)); if ((ya?.c || null) === c && (!c || String(ya.e || '') === String(e))) return;
   await G.poner(g, id, c && { t: 'turnos', c, e });
 }
+/** El segundo turno de un cambio: sin decir nada, el que hubiera; con 0, ninguno. */
+const otroTurno = o => Array.isArray(o.y) ? { c: String(o.y[0]), h: o.y[1] } : o.y === undefined ? undefined : null;
 /** En qué grupo me deja esa persona cambiar sus turnos. */
 const permiso = n => { for (const g of grupos) if (!g.fuera) for (const [id, c] of Object.entries(g.cosas)) if (c.o?.t === 'turnos' && id === 'turnos-' + c.por && Array.isArray(c.o.e) && c.o.e.includes(g.yo) && N.descifrar(c.o.c)?.nombre === n) return { g, id: c.por }; return null; };
 /** Le cambia un día. Se ve ya aquí y su aparato lo apunta al abrirse. */
-const cambiarle = (n, l) => { const x = permiso(n); if (!x) return avisar(n + ' ya no te deja cambiar sus turnos.'); return cambia(x.g, async () => { try { for (const [i, [d, c, h]] of l.entries()) await G.poner(x.g, `cambio-${x.id}-${d}`, { t: 'cambio', p: x.id, d, c, ...(h && { h }), n: [S.gente[n].tipos[c]?.n, h].filter(Boolean).join(', ') }, i < l.length - 1); } finally { suyos(x.g); } }); };
+const cambiarle = (n, l) => { const x = permiso(n); if (!x) return avisar(n + ' ya no te deja cambiar sus turnos.'); return cambia(x.g, async () => { try { for (const [i, [d, c, h, y]] of l.entries()) await G.poner(x.g, `cambio-${x.id}-${d}`, { t: 'cambio', p: x.id, d, c, ...(h && { h }), ...(y !== undefined && { y: y ? [y.c, y.h || ''] : 0 }), n: [S.gente[n].tipos[c]?.n, h].filter(Boolean).join(', ') }, i < l.length - 1); } finally { suyos(x.g); } }); };
 /** Lo que me han cambiado otros, si les he dado permiso. Primero se publican mis turnos y luego se quita el recado. */
 async function recados(g) {
   const l = Object.entries(g.cosas).filter(([id, c]) => c.o?.t === 'cambio' && c.o.p === g.yo && id === `cambio-${g.yo}-${c.o.d}`); if (!l.length) return; let toca = false;
-  for (const [, c] of l) if (g.turnos && (g.edita || []).includes(c.por) && N.esDia(c.o.d) && (!c.o.c || mio().tipos[c.o.c])) { N.pon(mio(), c.o.d, c.o.c, c.o.h); toca = true; }
+  for (const [, c] of l) if (g.turnos && (g.edita || []).includes(c.por) && N.esDia(c.o.d) && (!c.o.c || mio().tipos[c.o.c])) { N.pon(mio(), c.o.d, c.o.c, c.o.h, otroTurno(c.o)); toca = true; }
   if (toca) guardar(S.yo); await misTurnos(g); for (const [id] of l) await G.poner(g, id, null, true).catch(e => { if (e.status !== 409) throw e; });
 }
 /** Los turnos que pasan los demás se ven en la pestaña Turnos como los de cualquiera. */
 function suyos(g) {
   for (const [id, c] of Object.entries(g.cosas)) if (c.o?.t === 'turnos' && id === 'turnos-' + c.por && c.por !== g.yo) {
-    const p = N.descifrar(c.o.c); if (!p || p.nombre === S.yo) continue; const ya = S.gente[p.nombre], antes = ya ? Object.fromEntries(Object.entries(ya.dias).filter(([d]) => d < p.desde)) : {}, n = { nombre: p.nombre, tipos: p.tipos, dias: { ...antes, ...p.dias }, horas: { ...Object.fromEntries(Object.entries(ya?.horas || {}).filter(([d]) => d in antes)), ...p.horas }, resto: ya ? ya.resto : [] };
+    const p = N.descifrar(c.o.c); if (!p || p.nombre === S.yo) continue; const ya = S.gente[p.nombre], n = N.juntar(ya, p);
     // Lo que se le ha cambiado y su aparato aún no ha apuntado.
-    for (const x of Object.values(g.cosas)) if (x.o?.t === 'cambio' && x.o.p === c.por && Array.isArray(c.o.e) && c.o.e.includes(x.por) && N.esDia(x.o.d)) if (!x.o.c || p.tipos[x.o.c]) N.pon(n, x.o.d, x.o.c, x.o.h);
+    for (const x of Object.values(g.cosas)) if (x.o?.t === 'cambio' && x.o.p === c.por && Array.isArray(c.o.e) && c.o.e.includes(x.por) && N.esDia(x.o.d)) if (!x.o.c || p.tipos[x.o.c]) N.pon(n, x.o.d, x.o.c, x.o.h, otroTurno(x.o));
     if (!ya || N.escribir(ya) !== N.escribir(n)) { S.gente[p.nombre] = n; guardar(p.nombre); }
   }
 }
+/** Todo lo que se ve, para no rehacer la página si no ha cambiado nada. */
+let traido = 0; const huella = () => JSON.stringify([grupos, Object.values(S.gente).map(N.escribir), K?.cosas]);
 /** Trae lo de los demás y manda lo mío. Solo una vez a la vez. */
 const poner = () => trayendo ||= turno(async () => {
-  if (!J.activo() || !S.yo) return; try { const n = await J.traer(); grupos = (await J.todos()).map(g => { const ya = grupos.find(x => x.id === g.id); return ya ? Object.assign(ya, g) : g; }); for (const g of grupos) if (!g.fuera) { suyos(g); await recados(g); await sincronizarComida(g); if (g.turnos || g.cosas['turnos-' + g.yo]?.o) { await misTurnos(g); await J.guardar(g); } } if (n.length && !document.hidden) avisar(n.length === 1 ? n[0].x : `${n[0].x} y ${n.length - 1} más`); if (!$('#hoja').open) pintar(); } catch (e) { console.warn(e); }
+  if (!J.activo() || !S.yo) return; traido = Date.now(); const antes = huella(); try { const n = await J.traer(); grupos = (await J.todos()).map(g => { const ya = grupos.find(x => x.id === g.id); return ya ? Object.assign(ya, g) : g; }); for (const g of grupos) if (!g.fuera) { suyos(g); await recados(g); await sincronizarComida(g); if (g.turnos || g.cosas['turnos-' + g.yo]?.o) { await misTurnos(g); await J.guardar(g); } } if (n.length && !document.hidden) avisar(n.length === 1 ? n[0].x : `${n[0].x} y ${n.length - 1} más`); if (huella() !== antes) { indice = null; if (!$('#hoja').open || dia) pintar(); } } catch (e) { console.warn(e); }
 }).finally(() => { trayendo = null; });
-const eventosDe = k => grupos.filter(g => !g.fuera).flatMap(g => Object.values(g.cosas).filter(c => (c.o?.t === 'tarea' || c.o?.t === 'evento') && c.o.d === k).map(c => ({ ...c.o, g: J.nombre(g) }))).concat((delMovil[k.slice(0, 7)] || []).filter(e => e.d === k)).sort((a, b) => (a.h || '~').localeCompare(b.h || '~'));
 (async () => { grupos = await J.todos().catch(() => []); if (location.hash === '#juntos') { history.replaceState(null, '', location.pathname); vista = 'juntos'; }
-  if (A && location.search === '?comida') { vista = 'comida'; if (A.pendiente) recibirComida(A.pendiente()); }
-  if (A && S.yo && location.search === '?pintar') { edita = true; modo = 'yo'; pincel = Object.keys(mio().tipos)[0]; } pintar(); recibir(); poner(); })();
-document.addEventListener('visibilitychange', () => { if (!document.hidden) poner(); });
+  if (A && location.search === '?comida') { vista = 'comida'; if (A.pendiente) recibirComida(A.pendiente()); } pintar(); recibir(); poner(); })();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { ponerAlDia(); poner(); } });
 setInterval(() => { if (!document.hidden) poner(); }, 60000);

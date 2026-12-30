@@ -20,17 +20,23 @@
   const nutTexto = o => NUT.filter(([k]) => o[k] != null).map(([k, n]) => k === 'k' ? `${coma(o[k])} kcal` : `${coma(o[k])} g ${n}`).join(', ');
   const nutLeer = s => { const r = {}; for (const [k, n] of NUT) { const m = llano(s).match(new RegExp('(\\d+(?:[.,]\\d+)?) ?' + (k === 'k' ? 'kcal' : 'g (?:de )?' + llano(n)))); if (m) r[k] = num(m[1]); } return nut(r); };
 
+  // Los catorce que hay que declarar en la Unión Europea, como los llama Open Food Facts.
+  const ALER = { milk: 'leche', gluten: 'gluten', eggs: 'huevo', nuts: 'frutos de cáscara', peanuts: 'cacahuetes', soybeans: 'soja', fish: 'pescado', crustaceans: 'crustáceos', molluscs: 'moluscos', celery: 'apio', mustard: 'mostaza', 'sesame-seeds': 'sésamo', lupin: 'altramuces', 'sulphur-dioxide-and-sulphites': 'sulfitos' };
+  const alergenos = l => { const v = new Set((Array.isArray(l) ? l : []).map(x => String(x).replace(/^en:/, '')).map(x => ALER[x] || x)); return Object.values(ALER).filter(x => v.has(x)); };
+  /** Una raya en la pizarra: ese día no hay nada previsto, que no es lo mismo que estar sin decidir. */
+  const NADIE = '-', nadaPlan = s => /^\s*(?:[-–—]+|nada(?: previsto)?)\s*\.?\s*$/i.test(String(s ?? ''));
+
   /** Deja cada cosa como la escribiría su nota. Lo de otros, y lo escrito a mano, no es de fiar. */
   function limpiar(id, o) {
     if (!o || typeof o !== 'object') return null; const [t] = id.split('-');
-    if (t === 'plan') { const d = id.slice(5), r = { t: 'plan' }; if (!N.esDia(d)) return null; for (const k in MOM) { const x = linea(o[k], 120); if (x) { r[k] = x; if ((o.ok || []).includes?.(k)) (r.ok ||= []).push(k); } } return Object.keys(r).length > 1 ? r : null; }
+    if (t === 'plan') { const d = id.slice(5), r = { t: 'plan' }; if (!N.esDia(d)) return null; for (const k in MOM) { const x = nadaPlan(o[k]) ? NADIE : linea(o[k], 120); if (x) { r[k] = x; if (x !== NADIE && (o.ok || []).includes?.(k)) (r.ok ||= []).push(k); } } return Object.keys(r).length > 1 ? r : null; }
     const x = nombre(o.x); if (!x) return null;
     if (t === 'compra') return { t, x, s: SECC.includes(o.s) ? o.s : seccion(x), ...(linea(o.q, 30) && { q: linea(String(o.q).replace(/[()]/g, ' '), 30) }), ...(linea(o.de, 60) && { de: linea(String(o.de).replace(/[()]/g, ' '), 60) }), ...(o.ok && { ok: true }) };
     if (t === 'casa') { const l = Object.keys(SITIOS).find(s => id.startsWith(`casa-${s}-`)); if (!l) return null;
       const lo = (Array.isArray(o.lo) ? o.lo : []).slice(0, 30).map(q => ({ n: Math.min(red(num(q?.n), 2), 9999), ...(N.esDia(String(q?.d)) && { d: q.d }), ...(N.esDia(String(q?.c)) && { c: q.c, ...(q.v && { v: 1 }) }) })).filter(q => q.n > 0).sort((a, b) => (a.c || '9').localeCompare(b.c || '9') || (a.d || '').localeCompare(b.d || ''));
       return lo.length ? { t, x, l, lo, ...(o.r && { r: true }), ...(/^\d{8,14}$/.test(o.e) && { e: o.e }) } : null; }
     if (t === 'receta') { const i = (Array.isArray(o.i) ? o.i : []).map(s => linea(s, 80)).filter(Boolean).slice(0, 40), n = nut(o.n); return { t, x, r: Math.min(Math.max(Math.round(num(o.r)) || 1, 1), 50), i, ...(n && { n }), ...(String(o.c || '').trim() && { c: String(o.c).replace(/\r/g, '').split('\n').map(s => s.replace(/^\s*(#+|-)\s*/, '').trimEnd()).filter(s => s.trim()).join('\n').slice(0, 4000) }) }; }
-    if (t === 'prod' && /^prod-\d{8,14}$/.test(id)) { const n = nut(o.n); return { t, x, ...(linea(o.m, 40) && { m: linea(String(o.m).replace(/[()]/g, ' '), 40) }), ...(n && { n }), ...(o.ml && { ml: true }) }; }
+    if (t === 'prod' && /^prod-\d{8,14}$/.test(id)) { const n = nut(o.n); return { t, x, ...(linea(o.m, 40) && { m: linea(String(o.m).replace(/[()]/g, ' '), 40) }), ...(n && { n }), ...(alergenos(o.al).length && { al: alergenos(o.al) }), ...(o.ml && { ml: true }) }; }
     return null;
   }
   const orden = o => Array.isArray(o) ? o.map(orden) : o && typeof o === 'object' ? Object.fromEntries(Object.keys(o).sort().map(k => [k, orden(o[k])])) : o;
@@ -53,7 +59,7 @@
     else if (f === 'Compra') { r.push('# Compra'); for (const s of SECC) { const q = l.filter(([, o]) => o.s === s).sort(alfa); if (q.length) r.push('', '## ' + s, ...q.map(([, o]) => `- [${o.ok ? 'x' : ' '}] ${o.x}${o.q ? ` (${o.q})` : ''}${o.de ? ` (para ${o.de})` : ''}`)); } }
     else if (f === 'En casa') { r.push('# En casa'); for (const s in SITIOS) { const q = l.filter(([, o]) => o.l === s).sort(alfa); if (q.length) r.push('', '## ' + SITIOS[s], ...q.flatMap(([, o]) => o.lo.map(y => `- ${o.x}: ${coma(y.n)}${o.r ? ' raciones' : ''}${y.d ? ', desde ' + y.d : ''}${y.c ? `, hasta ${y.v ? '~' : ''}${y.c}` : ''}${o.e ? ', código ' + o.e : ''}`))); } }
     else if (f === 'Recetas') { r.push('# Recetas'); for (const [, o] of l.sort(alfa)) r.push('', '## ' + o.x, `Raciones: ${o.r}`, ...(o.n ? [`Cada ración: ${nutTexto(o.n)}`] : []), ...o.i.map(i => '- ' + i), ...(o.c ? ['', o.c] : [])); }
-    else { r.push('# Productos', '', 'Por 100 g o 100 ml. Datos de Open Food Facts (ODbL).', ''); for (const [id, o] of l.sort(alfa)) r.push(`- ${id.slice(5)}: ${o.x}${o.m ? ` (${o.m})` : ''}${o.ml ? ' [ml]' : ''}${o.n ? '. ' + nutTexto(o.n) : ''}`); }
+    else { r.push('# Productos', '', 'Por 100 g o 100 ml. Datos de Open Food Facts (ODbL).', ''); for (const [id, o] of l.sort(alfa)) r.push(`- ${id.slice(5)}: ${o.x}${o.m ? ` (${o.m})` : ''}${o.ml ? ' [ml]' : ''}${o.n ? '. ' + nutTexto(o.n) : ''}${o.al ? '. Alérgenos: ' + o.al.join(', ') : ''}`); }
     return r.join('\n') + '\n';
   }
   function leer(f, md) {
@@ -64,7 +70,7 @@
       else if (f === 'Compra') { if ((m = l.match(/^\s*[-*] (?:\[(.)\] )?([^(]+?)\s*(?:\((?!para )([^()]*)\))?\s*(?:\(para ([^()]*)\))?\s*$/))) pon('compra-' + clave(nombre(m[2])), { x: m[2], q: m[3], de: m[4], s: z, ok: !!m[1] && m[1] !== ' ' }); }
       else if (f === 'En casa') { const s = Object.keys(SITIOS).find(k => SITIOS[k] === z); if (s && (m = l.match(/^\s*[-*] ([^:]+?)(?:: *(.*))?$/))) { const id = `casa-${s}-${clave(nombre(m[1]))}`, q = m[2] || '', c = q.match(/hasta (~?)(\d{4}-\d\d-\d\d)/); pon(id, { ...(r[id] || {}), x: r[id]?.x || m[1], r: r[id]?.r || /^[\d.,]+ raci/.test(q), e: r[id]?.e || q.match(/código (\d+)/)?.[1], lo: [...(r[id]?.lo || []), { n: num(q.match(/^\d+(?:[.,]\d+)?/)?.[0]) || 1, d: q.match(/desde (\d{4}-\d\d-\d\d)/)?.[1], c: c?.[2], v: c?.[1] }] }); } }
       else if (f === 'Recetas') { if (!rec) continue; if ((m = l.match(/^Raciones: *(\d+)/i))) rec.r = +m[1]; else if (/^Cada ración:/i.test(l)) rec.n = nutLeer(l); else if ((m = l.match(/^\s*[-*] +(.+)$/))) rec.i.push(m[1]); else if (l.trim()) rec.c.push(l); }
-      else if ((m = l.match(/^\s*[-*] (\d{8,14}): *([^([]+?)(?: \(([^()]*)\))?( \[ml\])?(?:\. (?=\d)(.*))?$/))) pon('prod-' + m[1], { x: m[2], m: m[3], ml: !!m[4], n: m[5] && nutLeer(m[5]) });
+      else if ((m = l.match(/^\s*[-*] (\d{8,14}): *([^([]+?)(?: \(([^()]*)\))?( \[ml\])?(?:\. (?=\d)(.*?))?(?:\. Alérgenos: (.*))?$/))) pon('prod-' + m[1], { x: m[2], m: m[3], ml: !!m[4], n: m[5] && nutLeer(m[5]), al: m[6] && m[6].split(',').map(s => s.trim()) });
     } fin(); return r;
   }
 
@@ -118,6 +124,13 @@
     return [...r.entries()].map(([z, v]) => ({ x: v.x, q: cuanto(v.n, v.u), de: v.de.slice(0, 2).join(' y ').toLowerCase(), casa: parecido(cosas, v.x), ya: !!cosas['compra-' + z] })).sort((a, b) => !!a.casa - !!b.casa || a.x.localeCompare(b.x, 'es'));
   }
 
+  /** Lo que hay en casa de lo que lleva un plato, con lo que se habrá gastado: [n] si se cuenta por unidades, 0 si no se sabe. */
+  function gasto(cosas, plato, gente = 1) {
+    const r = [], casa = deTipo(cosas, 'casa').filter(o => !o.r); for (const c of recetasDe(cosas, plato)) for (const i of c.i) {
+      const y = cantidad(i), k = '-' + clave(y.x) + '-', o = casa.filter(o => ('-' + clave(o.x) + '-').includes(k)).sort((a, b) => a.x.length - b.x.length || (caduca(a) || '9').localeCompare(caduca(b) || '9'))[0]; if (!o || r.some(q => q.id === o.id)) continue;
+      const hay = cuantas(o), n = y.u ? 0 : Math.min(red(y.n * Math.ceil(gente / c.r), 2), hay); r.push({ id: o.id, x: o.x, de: y.x, hay, n }); } return r;
+  }
+
   // Lo que hay en casa. Plazos orientativos, en días, desde que entra: solo valen si no se pone la fecha del envase.
   const PLAZOS = [['pescad|merluza|salmon|gamba|langostino|bacalao|lubina|dorada', 2, 90], ['picada|hamburgues|albondig', 2, 90], ['pollo|pavo|ternera|cerdo|filete|lomo|carne|pechuga|muslo|conejo|cordero', 3, 180], ['jamon|chorizo|salchich|bacon|beicon|fuet|mortadel|salami', 14, 60], ['yogur|kefir|skyr|natilla|flan|cuajada|postre', 21, 0], ['huevo', 21, 0], ['queso|mozzarella|feta|requeson', 14, 90], ['nata|mantequilla', 21, 90], ['lechuga|ensalada|espinaca|rucula|canonigo|champinon|seta|fresa|frambuesa|arandano|aguacate', 5, 180], ['tomate|pimiento|calabac|pepino|berenjena|brocoli|coliflor|judia|platano|uva|pera|melocoton|fruta|verdura', 8, 240], ['zanahoria|manzana|naranja|mandarina|limon|kiwi|puerro|col', 20, 240], ['pan', 4, 60]].map(([r, a, b]) => [new RegExp('(^|[^a-z])(' + r + ')'), a, b]);
   /** Un plato hecho dura tres días en la nevera y un mes en el congelador. En la despensa no se supone nada. */
@@ -139,7 +152,7 @@
       // Si a esa hora trabaja, una hora antes de entrar.
       if (h) { const a = h[0] * 60 + h[1]; let b = h[2] * 60 + h[3]; if (b <= a) b += 1440; if (t >= a - 60 && t < b) t = Math.max(a - 60, 0); }
       const l = [], c = descongelar(cosas, m); if (c.length) l.push(`Pasa a la nevera: ${junta(c.map(x => min1(x.x)))}`);
-      const p = cosas['plan-' + m], z = momentos(turno(m)), ll = p ? Object.keys(MOM).filter(k => p[k] && z[k]?.lleva && !(p.ok || []).includes(k)).map(k => min1(p[k])) : []; if (ll.length) l.push(`Tupper: ${junta(ll)}`);
+      const p = cosas['plan-' + m], z = momentos(turno(m)), ll = p ? Object.keys(MOM).filter(k => p[k] && p[k] !== NADIE && z[k]?.lleva && !(p.ok || []).includes(k)).map(k => min1(p[k])) : []; if (ll.length) l.push(`Tupper: ${junta(ll)}`);
       const g = deTipo(cosas, 'casa').filter(o => caduca(o) === m); if (g.length) l.push(`Mañana caduca: ${junta(g.slice(0, 4).map(o => min1(o.x)))}`);
       const cuando = `${d} ${aHora(t).padStart(5, '0')}`; if (l.length && cuando > `${H} ${aHora(ahora.getHours() * 60 + ahora.getMinutes()).padStart(5, '0')}`) r.push({ cuando, titulo: 'Para mañana', texto: l.join('. ') }); }
     return r;
@@ -157,7 +170,7 @@
     return algo ? { k: Math.round(r.k / c.r), p: Math.round(r.p / c.r), a: Math.round(r.a / c.r), sin: r.sin } : null;
   }
   /** Lo del día, contando una ración de cada plato. [sin] son los platos de los que no se sabe nada, o no todo. */
-  function delDia(cosas, d) { const p = cosas['plan-' + d], r = { k: 0, p: 0, a: 0, n: 0, sin: [] }; if (p) for (const k in MOM) if (p[k]) { const l = recetasDe(cosas, p[k]).map(nutricion); if (!l.length || l.some(x => !x || x.sin.length)) r.sin.push(p[k]); for (const x of l) if (x) { r.n++; r.k += x.k || 0; r.p += x.p || 0; r.a += x.a || 0; } } return r; }
+  function delDia(cosas, d) { const p = cosas['plan-' + d], r = { k: 0, p: 0, a: 0, n: 0, sin: [] }; if (p) for (const k in MOM) if (p[k] && p[k] !== NADIE) { const l = recetasDe(cosas, p[k]).map(nutricion); if (!l.length || l.some(x => !x || x.sin.length)) r.sin.push(p[k]); for (const x of l) if (x) { r.n++; r.k += x.k || 0; r.p += x.p || 0; r.a += x.a || 0; } } return r; }
 
   // Los tiques: una línea por producto, con el precio al final.
   const NADA = /\b(total|subtotal|iva|base|cuota|tarjeta|efectivo|cambio|entrega|importe|ahorro|descuento|dto|cupon|puntos|socio|cliente|ticket|tique|factura|fecha|hora|caja|cajer|operacion|autoriz|telefono|tel|nif|cif|gracias|devolucion|visa|mastercard|redondeo|bolsa|promocion|oferta|saldo|unidades|articulos?|p\.?v\.?p|pagar|pagado|a cuenta)\b/;
@@ -199,6 +212,6 @@
     return { dias, compra };
   }
 
-  const C = { MOM, SITIOS, SECC, TIPOS, NUT, llano, clave, nombre, linea, num, coma, cuanto, cantidad, trocear, platos, limpiar, igual, mezclar, archivoDe, escribir, leer, momentos, aHora, aMin, seccion, deTipo, recetasDe, hay, cuantas, falta, plazo, sitioDe, lote, meter, sacar, caduca, faltan, descongelar, pronto, avisos, nutricion, delDia, nut, nutTexto, tique, esTique, renglones, fechaEnvase, pizarra, junta };
+  const C = { MOM, SITIOS, SECC, TIPOS, NUT, llano, clave, nombre, linea, num, coma, cuanto, cantidad, trocear, platos, limpiar, igual, mezclar, archivoDe, escribir, leer, momentos, aHora, aMin, seccion, deTipo, recetasDe, hay, cuantas, falta, plazo, sitioDe, lote, meter, sacar, caduca, faltan, descongelar, pronto, avisos, nutricion, delDia, nut, nutTexto, tique, esTique, renglones, fechaEnvase, pizarra, junta, gasto, alergenos, NADIE, nadaPlan };
   if (typeof module !== 'undefined') module.exports = C; else raiz.ComidaNucleo = C;
 })(typeof self === 'undefined' ? globalThis : self);

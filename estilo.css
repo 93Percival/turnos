@@ -30,7 +30,6 @@ h2 { font: 500 17px/1.2 var(--tit); margin: 22px 6px 10px; }
 .dia.hoy { border: 2px solid var(--a); }
 .dia.sel { background: #ffffff24; }
 .let { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 6px; font: 700 12.5px Grotesk; background: #55555d; color: #fff; }
-.let.M { background: #ececee; color: #0c0c0e; } .let.T { background: var(--a); color: var(--ta); }
 .dia .let { position: absolute; right: 4px; bottom: 4px; }
 .otros { position: absolute; right: 4px; top: 6px; display: flex; gap: 2px; }
 .otros u { width: 9px; height: 9px; border-radius: 50%; border: 1.7px solid var(--c); }
@@ -68,10 +67,6 @@ dialog h2:first-child { margin-top: 0; }
 .txt { flex: 1; min-width: 0; min-height: 44px; text-align: left; overflow-wrap: anywhere; } .txt.ya { color: var(--t2); text-decoration: line-through; } .txt small { display: inline-block; width: 100%; }
 .qr { display: block; width: min(100%, 300px); margin: 12px auto; border-radius: var(--r2); image-rendering: pixelated; }
 .ver { margin: 0 0 12px; }
-.dia.dos { aspect-ratio: 1 / 1.45; } .filas { position: absolute; inset: 22px 3px 3px; display: flex; flex-direction: column; justify-content: flex-end; gap: 3px; }
-.filas u { display: block; height: 17px; border-radius: 5px; background: var(--c); color: #0c0c0e; font: 600 12px/17px Grotesk; text-align: center; text-decoration: none; overflow: hidden; white-space: nowrap; }
-.filas u:first-child { color: var(--ta); } .filas u.nada { background: #ffffff10; }
-.dia.libran { background: color-mix(in srgb, #4fae7b 30%, transparent); border-color: #4fae7b; } .filas em { font: 600 11.5px/1.2 Grotesk; text-align: center; color: #bfe9d1; padding-bottom: 6px; }
 .let.libre { background: #4fae7b; color: #0c0c0e; } .let.duda { background: none; border: 1px dashed var(--t2); color: var(--t2); }
 
 .rej { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } .rej.pinta { touch-action: none; } .rej.pinta .dia { border-style: dashed; }
@@ -89,3 +84,22 @@ dialog h2:first-child { margin-top: 0; }
 .sem input::-webkit-calendar-picker-indicator { display: none; } .sem input { font-size: 16px; text-align: center; }
 .alar { display: flex; gap: 8px; margin-bottom: 8px; } .alar select { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border-radius: var(--r2); border: 1px solid var(--borde); background: #1a1a1e; color: var(--t); } .alar input[type=time] { width: 118px; flex: none; }
 .pasos { margin: 0 0 6px; padding-left: 22px; font-size: 15px; line-height: 1.45; } .pasos li { margin-bottom: 7px; }
+
+/* El mes: cada día con sus bloques, la entrada encima y la salida debajo. */
+main { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); } .cab h1 small { display: block; font: 400 13px/1 Grotesk; color: var(--t2); margin-top: 2px; } .cab { gap: 6px; }
+.mesa { padding: 0; overflow: hidden; } .rej.cal { gap: 0; touch-action: pan-y; } .rej.cal > span { padding: 7px 0 4px; } .rej.cal .nada { position: relative; border-top: 1px solid var(--linea); }
+.cal .dia { aspect-ratio: auto; min-height: 100px; border: 0; border-top: 1px solid var(--linea); border-radius: 0; background: none; padding: 2px 1.5px 4px; display: flex; flex-direction: column; justify-content: flex-start; overflow: hidden; }
+.cal .dia.finde { background: #ffffff0a; } .cal .dia.fiesta { background: #e0484f3d; } .cal .dia.hoy { background: #ececee; color: #0c0c0e; border-top-color: #ececee; } .cal .dia.sel { box-shadow: inset 0 0 0 2px var(--a); }
+.cal .dia i { position: static; text-align: center; font-weight: 500; font-size: 14.5px; line-height: 20px; } .cal .dia.hoy i { font-weight: 700; }
+.cal s { position: absolute; left: 3px; top: 3px; font: 400 9.5px/1.2 Grotesk; color: var(--t2); text-decoration: none; } .cal .dia.hoy s { color: #55555d; }
+.cal .filas { display: flex; flex-direction: column; gap: 3px; } .cal .filas u { display: block; border-radius: 5px; overflow: hidden; text-align: center; text-decoration: none; background: var(--fondo); }
+.cal .filas b, .cal .filas small { display: block; position: static; font: 600 clamp(10.5px, 3.05vw, 12.5px)/16px Grotesk; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+.cal .filas b { background: var(--c); color: var(--k); } .cal .filas small, .cal .filas .otra b { background: color-mix(in srgb, var(--c) 26%, transparent); color: color-mix(in srgb, var(--c) 45%, #fff); }
+.cal .filas .otra { border-left: 4px solid var(--f); } .cal .filas .todos b { background: #ececee; color: #0c0c0e; line-height: 19px; } .cal .dia.hoy .todos b { background: #0c0c0e; color: #ececee; }
+.cal .filas em { font: 400 10.5px/13px Grotesk; white-space: nowrap; overflow: hidden; } .cal .filas em::before { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--t2); margin-right: 3px; vertical-align: middle; }
+.ley u { background: var(--c); border: 0; border-radius: 4px; } .ley u.franja { width: 4px; height: 14px; } .pt { width: 13px; height: 13px; border-radius: 4px; background: var(--c); display: inline-block; margin-right: 7px; vertical-align: -1px; box-shadow: 0 0 0 1px #0c0c0e; }
+.pista { margin: 0 6px 10px; }
+.lapiz { position: fixed; right: max(18px, calc(50vw - 262px)); bottom: calc(env(safe-area-inset-bottom) + 18px); width: 58px; height: 58px; border-radius: 17px; background: var(--a); color: var(--ta); display: grid; place-items: center; z-index: 4; box-shadow: 0 4px 18px #000a; }
+@media (min-width: 900px) { .lapiz { right: max(18px, calc(50vw - 502px)); } .cal .filas b, .cal .filas small { font-size: 13px; } .cal .filas em { font-size: 12px; line-height: 16px; } }
+[hidden] { display: none !important; } .cal .filas .todos b { font-size: clamp(9.5px, 2.8vw, 12px); } .barra [role=group] { display: grid; grid-template-columns: 1fr 1fr; } .barra .chip.on .pt { box-shadow: 0 0 0 1.5px #0c0c0e; }
+@media (min-width: 900px) { .pes { grid-column: 1 / -1; margin-bottom: 14px; } }

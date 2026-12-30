@@ -15,18 +15,23 @@ function h(tag, at = {}, ...hijos) {
 
 // En el iPhone, Safari y la app de la pantalla de inicio guardan cada uno lo suyo, y Safari borra lo que no se abre en unos días.
 const IPHONE = !A && /iPhone|iPad|iPod/.test(navigator.userAgent) && !navigator.standalone;
-let S = { yo: '', gente: {}, ocultos: [], tema: 'glass', color: '#e0484f' }, ym, pincel = '', edita = false, pasos = [], trazo = null, sel = null, vista = 'turnos', modo = 'todos';
+let S = { yo: '', gente: {}, ocultos: [], tema: 'glass', color: '#e0484f', vista: {} }, pedido = '', ym, pincel = '', edita = false, pasos = [], trazo = null, sel = null, vista = 'turnos', modo = 'todos';
 const hoy = () => N.iso(new Date());
 const mio = () => S.gente[S.yo];
 
+/** Qué se ve en el calendario: festivos (f), semanas (w), eventos (e) y días libres a la vez (l). Además, el color de la franja de cada uno (c) y los festivos añadidos a mano (x). */
+const conVista = v => ({ f: true, w: true, e: true, l: true, ...v, c: { ...v?.c }, x: { ...v?.x } });
+const guardarVista = () => { if (A?.vista) A.vista(JSON.stringify(S.vista)); else guardar(); };
 function cargar() {
+  pedido = '';
   if (A) {
-    const d = JSON.parse(A.leer()); S.yo = d.yo; S.tema = d.tema; S.color = d.color; S.opaco = d.opaco; S.ocultos = d.ocultos || []; S.gente = {}; if (d.error) avisar(d.error);
+    const d = JSON.parse(A.leer()); S.yo = d.yo; S.tema = d.tema; S.color = d.color; S.opaco = d.opaco; S.ocultos = d.ocultos || []; S.vista = d.vista; S.gente = {}; if (d.error) avisar(d.error);
     for (const [f, md] of Object.entries(d.archivos)) S.gente[f] = N.leer(md, f);
   } else {
     let d = null; try { d = JSON.parse(localStorage.getItem('turnos')); } catch (e) { }
     if (d) { S = { ...S, ...d }; for (const k in S.gente) S.gente[k] = N.leer(S.gente[k], k); }
   }
+  S.vista = conVista(S.vista);
   if (S.yo && !mio()) S.gente[S.yo] = { nombre: S.yo, tipos: N.TIPOS(), dias: {}, resto: [] };
 }
 /** Guarda lo de una persona (o solo los ajustes, sin nombre). */
@@ -34,7 +39,7 @@ function guardar(quien) {
   if (quien === S.yo && J.activo()) setTimeout(poner, 1500);
   if (A) { A.ajustes(S.yo, JSON.stringify(S.ocultos)); if (quien && !A.guardar(quien, N.escribir(S.gente[quien]))) { avisar('La nota ha cambiado fuera de aquí o no se puede guardar. Se ha vuelto a leer.'); cargar(); pintar(); } return; }
   const g = {}; for (const k in S.gente) g[k] = N.escribir(S.gente[k]);
-  try { localStorage.setItem('turnos', JSON.stringify({ yo: S.yo, ocultos: S.ocultos, tema: S.tema, color: S.color, alarmas: S.alarmas, alarmasDia: S.alarmasDia, gente: g })); } catch (e) { avisar('El navegador no deja guardar.'); }
+  try { localStorage.setItem('turnos', JSON.stringify({ yo: S.yo, ocultos: S.ocultos, tema: S.tema, color: S.color, alarmas: S.alarmas, alarmasDia: S.alarmasDia, vista: S.vista, gente: g })); } catch (e) { avisar('El navegador no deja guardar.'); }
 }
 // Con una hoja abierta, lo que está fuera de ella queda debajo: el aviso va dentro. Cuanto más largo, más tiempo se ve.
 let reloj; const AVISO = $('#aviso'); function avisar(t) { const d = $('#hoja'); (d.open ? d : document.body).append(AVISO); AVISO.textContent = t; AVISO.classList.add('ver'); clearTimeout(reloj); reloj = setTimeout(() => AVISO.classList.remove('ver'), Math.max(3500, t.length * 70)); }
@@ -48,67 +53,72 @@ function vestir() {
 /** Letra clara u oscura, la que mejor se lea encima de ese color. */
 const tinta = c => { const l = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4), y = .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; return (y + .05) / .0537 >= 1.05 / (y + .05) ? '#0c0c0e' : '#fff'; };
 // Nadie sale con un color parecido al tuyo.
-const colorDe = n => { const v = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), a = v(S.color), l = COLORES.filter(c => v(c).reduce((s, x, i) => s + Math.abs(x - a[i]), 0) > 130); return l[Object.keys(S.gente).filter(k => k !== S.yo).sort().indexOf(n) % l.length]; };
+const colorDe = n => { if (S.vista.c[n]) return S.vista.c[n]; const v = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), a = v(S.color), l = COLORES.filter(c => v(c).reduce((s, x, i) => s + Math.abs(x - a[i]), 0) > 130); return l[Object.keys(S.gente).filter(k => k !== S.yo).sort().indexOf(n) % l.length]; };
 const visibles = () => Object.keys(S.gente).filter(k => k !== S.yo && !S.ocultos.includes(k)).sort();
 const nombreTipo = (p, c, d) => { const t = p.tipos[c], x = d ? N.hora(p, d) : t?.h; return (t ? t.n : c) + (x ? ', ' + x : ''); };
 const largo = d => { const f = N.fecha(d); return `${DIAS[f.getDay()]} ${f.getDate()} de ${MESES[f.getMonth()].toLowerCase()}`; };
-const letra = (c, t) => h('span', { class: 'let ' + c, css: t?.c ? `background:${t.c};color:${tinta(t.c)}` : '', 'aria-hidden': 'true' }, c);
+const LIBRE = '#e0484f', SERIE = { M: '#4fae7b', T: '#d9a441', N: '#4a68d8' }, OTROS = ['#f08a24', '#80d4d9', '#c58af0', '#a8a8af', '#3b8ff0'];
+/** El color de un turno: el elegido, o uno fijo según su letra. */
+const deTipo = (c, t) => t?.c || SERIE[c] || OTROS[c.charCodeAt(0) % OTROS.length];
+const letra = (c, t) => { const z = deTipo(c, t); return h('span', { class: 'let', css: `background:${z};color:${tinta(z)}`, 'aria-hidden': 'true' }, c); };
+/** Un icono de línea. */
+function trazos(d) { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', width: 22, height: 22, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) s.setAttribute(k, v); p.setAttribute('d', d); s.append(p); return s; }
 
 function pintar() {
   if (trazo) return; vestir(); const app = $('#app');
   if (!S.yo) { app.replaceChildren(bienvenida()); return; }
   if (vista === 'juntos') { app.replaceChildren(...vistaJuntos().flat().filter(Boolean)); return; }
   const yo = mio(), ven = visibles(), mo = !ven.length ? 'yo' : modo === 'yo' || ven.includes(modo) ? modo : 'todos';
-  const juntos = mo === 'todos', quien = juntos || mo === 'yo' ? yo : S.gente[mo], [a, m] = ym, primero = new Date(a, m, 1, 12), hueco = (primero.getDay() + 6) % 7, n = new Date(a, m + 1, 0).getDate(), otros = juntos ? ven : [], H = hoy();
-  const rej = h('div', { class: 'rej' }, [...'LMXJVSD'].map(x => h('span', {}, x)), Array.from({ length: hueco }, () => h('span')));
+  const juntos = mo === 'todos' && !edita, quien = mo === 'todos' || mo === 'yo' ? yo : S.gente[mo], [a, m] = ym, uno = N.iso(new Date(a, m, 1, 12)), hueco = (N.fecha(uno).getDay() + 6) % 7, n = new Date(a, m + 1, 0).getDate(), otros = juntos ? ven : [], H = hoy(), V = S.vista;
+  const mes = uno.slice(0, 7); if (A?.eventos && pedido !== mes) { pedido = mes; A.eventos(mes); }
+  const fies = V.f ? { ...N.festivos(a), ...V.x } : {};
+  const rej = h('div', { class: 'rej cal' }, [...'LMXJVSD'].map(x => h('span', {}, x)), Array.from({ length: hueco }, (_, i) => h('span', { class: 'nada' }, !i && V.w && h('s', {}, N.numSemana(uno)))));
   const celda = k => {
-    const c = quien.dias[k], suya = c && (quien.horas || {})[k], libran = juntos && [yo, ...otros.map(o => S.gente[o])].every(p => N.sabe(p, k) && !p.dias[k]), q = otros.filter(o => S.gente[o].dias[k]);
-    const dice = [largo(k), c && nombreTipo(quien, c, k), libran && 'Libráis a la vez', ...q.map(o => `${o}: ${nombreTipo(S.gente[o], S.gente[o].dias[k], k)}`)].filter(Boolean).join('. ');
-    return h('button', { class: 'dia' + (k === H ? ' hoy' : '') + (k === sel ? ' sel' : '') + (juntos ? ' dos' : '') + (libran ? ' libran' : ''), 'aria-label': dice, 'data-d': k, onclick: e => tocar(k, e) }, h('i', {}, Number(k.slice(8))),
-      juntos ? h('span', { class: 'filas', 'aria-hidden': 'true' }, libran ? h('em', {}, 'Libres') : [[S.yo, 'var(--a)'], ...otros.slice(0, 2).map(o => [o, colorDe(o)])].map(([o, x]) => { const p = S.gente[o], t = p.dias[k], raya = t && p.tipos[t]?.c; return h('u', { class: t ? '' : 'nada', css: '--c:' + x + (raya ? ';box-shadow:inset 5px 0 ' + raya : '') }, t ? entra(p, k) : ''); }))
-        : c && [suya && h('small', { 'aria-hidden': 'true' }, entra(quien, k)), letra(c, quien.tipos[c])]);
+    const lun = (N.fecha(k).getDay() + 6) % 7, libran = juntos && ven.length > 0 && V.l && [yo, ...otros.map(o => S.gente[o])].every(p => N.sabe(p, k) && !p.dias[k]), ev = V.e ? eventosDe(k).filter(e => !e.ok) : [];
+    const de = p => p.dias[k] ? nombreTipo(p, p.dias[k], k) : N.sabe(p, k) ? 'Libre' : '';
+    const dice = [largo(k), fies[k], de(quien), libran && 'Libráis a la vez', ...otros.map(o => de(S.gente[o]) && `${o}: ${de(S.gente[o])}`), ...ev.map(e => e.x)].filter(Boolean).join('. ');
+    return h('button', { class: 'dia' + (k === H ? ' hoy' : '') + (k === sel ? ' sel' : '') + (lun > 4 ? ' finde' : '') + (fies[k] ? ' fiesta' : ''), 'aria-label': dice, 'data-d': k, onclick: e => tocar(k, e) }, h('i', {}, Number(k.slice(8))), V.w && lun === 0 && h('s', { 'aria-hidden': 'true' }, N.numSemana(k)),
+      h('span', { class: 'filas', 'aria-hidden': 'true' }, libran ? h('u', { class: 'todos' }, h('b', {}, otros.length > 1 ? 'Todos' : 'Los dos')) : [bloque(quien, k), ...otros.slice(0, 2).map(o => bloque(S.gente[o], k, colorDe(o)))], ev.slice(0, 2).map(e => h('em', {}, e.x)), ev.length > 2 && h('em', {}, `y ${ev.length - 2} más`)));
   };
-  for (let d = 1; d <= n; d++) rej.append(celda(N.iso(new Date(a, m, d, 12))));
-  const cal = h('section', {}, h('div', { class: 'panel' },
-    h('div', { class: 'mes' }, h('button', { class: 'red', 'aria-label': 'Mes anterior', onclick: () => mover(-1) }, '‹'), h('b', {}, MESES[m] + (a === new Date().getFullYear() ? '' : ' ' + a)), h('button', { class: 'red', 'aria-label': 'Mes siguiente', onclick: () => mover(1) }, '›')), rej),
-    h('div', { class: 'ley' }, juntos ? h('span', {}, h('u', { css: '--c:var(--a)' }), 'Yo') : Object.entries(quien.tipos).map(([c, t]) => h('span', {}, letra(c, t), t.n)), otros.map(o => h('span', {}, h('u', { css: '--c:' + colorDe(o) }), o))),
-    sel && detalle(sel));
-  const puedo = quien === yo || !!permiso(mo), de = quien === yo ? S.yo : mo; if (!puedo) edita = false; if (edita && pincel && !quien.tipos[pincel]) pincel = Object.keys(quien.tipos)[0];
+  for (let d = 1; d <= n; d++) rej.append(celda(N.iso(new Date(a, m, d, 12)))); for (let i = (hueco + n) % 7; i && i < 7; i++) rej.append(h('span', { class: 'nada' }));
+  const punto = (c, t, x = '') => h('span', {}, h('u', { class: x, css: '--c:' + c }), t);
+  const cal = h('section', {}, h('div', { class: 'panel mesa' }, rej), !edita && h('div', { class: 'ley' }, Object.entries(quien.tipos).map(([c, t]) => punto(deTipo(c, t), t.n)), punto(LIBRE, 'Libre'), otros.map(o => punto(colorDe(o), o, 'franja'))));
+  const puedo = quien === yo || !!permiso(mo), de = quien === yo ? S.yo : mo; if (!puedo && edita) { edita = false; pasos = []; } if (edita && pincel && !quien.tipos[pincel]) pincel = Object.keys(quien.tipos)[0];
   gestos(rej, de, celda); if (edita) rej.classList.add('pinta');
+  const chips = [...Object.entries(quien.tipos), ['', { n: 'Libre' }]];
   cal.append(!puedo ? h('p', { class: 'nota', css: 'margin:14px 6px 0' }, `Solo puedes ver sus turnos. Para cambiarlos, ${mo} tiene que darte permiso en Juntos.`)
     : edita ? h('div', { class: 'barra' },
-      h('div', { class: 'fila', role: 'group', 'aria-label': 'Qué se pone al tocar un día' }, [...Object.entries(quien.tipos), ['', { n: 'Libre' }]].map(([c, t]) => h('button', { class: 'chip' + (pincel === c ? ' on' : ''), 'aria-pressed': String(pincel === c), onclick: () => { pincel = c; pintar(); } }, c && letra(c, t), t.n))),
+      h('div', { class: 'fila', role: 'group', 'aria-label': 'Qué se pone al tocar un día' }, chips.map(([c, t]) => h('button', { class: 'chip' + (pincel === c ? ' on' : ''), 'aria-pressed': String(pincel === c), onclick: () => { pincel = c; pintar(); } }, h('u', { class: 'pt', css: '--c:' + (c ? deTipo(c, t) : LIBRE) }), t.n))),
       h('div', { class: 'fila', css: 'margin-top:10px' }, h('button', { class: 'btn ancho', disabled: !pasos.length, onclick: deshacer }, 'Deshacer'), h('button', { class: 'btn pri ancho', onclick: () => { edita = false; pasos = []; pintar(); } }, 'Hecho')))
-    : h('div', { class: 'edi' }, quien === yo && (A?.alarmas || EN_IPHONE) && h('button', { class: 'btn', css: 'width:100%;margin-bottom:8px', onclick: () => A ? A.alarmas() : fichaAlarmas() }, 'Alarmas de cada turno'), h('button', { class: 'btn', css: 'width:100%', onclick: () => semana(de, sel || (a === new Date().getFullYear() && m === new Date().getMonth() ? H : N.iso(primero))) }, 'Horas de la semana'), h('p', { class: 'nota' }, 'Mantén pulsado un día para cambiar solo ese, también sus horas.')));
-  // Arriba del todo, para que se vea sin buscarlo.
-  if (puedo) cal.prepend(h('div', { class: 'pintar' }, edita ? h('p', { class: 'nota' }, `Elige un turno abajo y toca los días${quien === yo ? '' : ' de ' + mo}, o arrastra el dedo por varios.`)
-    : h('button', { class: 'btn pri', css: 'width:100%', onclick: () => { edita = true; sel = null; pasos = []; pincel = Object.keys(quien.tipos)[0]; pintar(); } }, quien === yo ? 'Pintar turnos' : 'Pintar los turnos de ' + mo)));
-  cal.append(...contador(juntos ? [[S.yo, 'Yo'], ...ven.map(o => [o, o])] : [[de, de]]).filter(Boolean));
-  const lado = h('section', {},
+    : h('div', { class: 'edi' }, quien === yo && (A?.alarmas || EN_IPHONE) && h('button', { class: 'btn', css: 'width:100%;margin-bottom:8px', onclick: () => A ? A.alarmas() : fichaAlarmas() }, 'Alarmas de cada turno'), h('button', { class: 'btn', css: 'width:100%', onclick: () => semana(de, sel || (H.startsWith(mes) ? H : uno)) }, 'Horas de la semana'), h('p', { class: 'nota' }, 'Toca un día para verlo entero. Si lo mantienes pulsado, cambias solo ese, también sus horas.')));
+  if (edita) cal.prepend(h('p', { class: 'nota pista' }, `Elige un turno abajo y toca los días${quien === yo ? '' : ' de ' + mo}, o arrastra el dedo por varios.`));
+  else cal.append(...contador(juntos ? [[S.yo, 'Yo'], ...ven.map(o => [o, o])] : [[de, de]]).filter(Boolean));
+  const lado = !edita && h('section', {},
     h('h2', {}, 'Añadir turnos'), A ? h('p', { class: 'nota', css: 'margin:0 6px' }, 'Desde una captura, un PDF o un Excel: abajo, en Ajustes › Añadir turnos.') : h('div', { class: 'panel' }, h('p', { class: 'nota', css: 'margin-top:0' }, 'Desde una captura del mes en otra app, como Supershift. La foto no sale de este aparato y antes de guardar lo revisas.'), h('button', { class: 'btn pri', css: 'width:100%', onclick: elegirCaptura }, 'Elegir captura')),
-    h('h2', {}, 'Quién se ve'), h('div', { class: 'panel' }, h('div', { class: 'it' }, h('div', {}, 'Mis turnos', h('small', {}, 'Siempre a la vista'))),
-      Object.keys(S.gente).filter(k => k !== S.yo).sort().map(k => { const on = !S.ocultos.includes(k);
-        return h('div', { class: 'it' }, h('div', {}, 'Turnos de ' + k, h('small', {}, hasta(S.gente[k]))), h('button', { class: 'red', 'aria-label': 'Quitar a ' + k, onclick: () => quitar(k) }, '×'),
-          h('button', { role: 'switch', 'aria-checked': String(on), 'aria-label': 'Ver los turnos de ' + k, onclick: () => { S.ocultos = on ? [...S.ocultos, k] : S.ocultos.filter(x => x !== k); guardar(); pintar(); } }, h('span', { class: 'int', css: 'display:block' }))); })),
-    h('div', { class: 'fila', css: 'margin-top:12px' }, h('button', { class: 'btn pri ancho', onclick: compartir }, 'Compartir los míos'), h('button', { class: 'btn ancho', onclick: () => pegar() }, 'Añadir a alguien')));
-  const ver = ven.length > 0 && h('div', { class: 'fila ver', role: 'group', 'aria-label': 'De quién es el calendario' }, [['todos', ven.length === 1 ? 'Los dos' : 'Todos'], ['yo', 'Yo'], ...ven.map(o => [o, o])].map(([k, t]) => h('button', { class: 'chip' + (mo === k ? ' on' : ''), 'aria-pressed': String(mo === k), onclick: () => { modo = k; edita = false; pasos = []; pintar(); } }, t))); if (ver) cal.prepend(ver);
-  app.replaceChildren(h('div', { class: 'cab' }, h('h1', {}, 'Turnos'), h('button', { class: 'red', 'aria-label': 'Ajustes', onclick: ajustes }, '⚙')), ...(J.activo() ? [pestanas()] : []), cal, lado);
+    h('div', { class: 'fila', css: 'margin-top:12px' }, h('button', { class: 'btn ancho', onclick: compartir }, 'Compartir los míos'), h('button', { class: 'btn ancho', onclick: () => pegar() }, 'Añadir a alguien')));
+  const ver = !edita && ven.length > 0 && h('div', { class: 'fila ver', role: 'group', 'aria-label': 'De quién es el calendario' }, [['todos', ven.length === 1 ? 'Los dos' : 'Todos'], ['yo', 'Yo'], ...ven.map(o => [o, o])].map(([k, t]) => h('button', { class: 'chip' + (mo === k ? ' on' : ''), 'aria-pressed': String(mo === k), onclick: () => { modo = k; edita = false; pasos = []; pintar(); } }, t))); if (ver) cal.prepend(ver);
+  const lapiz = puedo && !edita && h('button', { class: 'lapiz', 'aria-label': quien === yo ? 'Pintar turnos' : 'Pintar los turnos de ' + mo, onclick: () => { edita = true; sel = null; pasos = []; pincel = Object.keys(quien.tipos)[0]; pintar(); } }, trazos('M21.2 6.8a1 1 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8l-1.3 4.4a.5.5 0 0 0 .6.6l4.4-1.3a2 2 0 0 0 .8-.5zM15 5l4 4'));
+  app.replaceChildren(...[h('div', { class: 'cab' }, h('h1', {}, MESES[m], a !== new Date().getFullYear() && h('small', {}, ' ' + a)), h('button', { class: 'red', 'aria-label': 'Mes anterior', onclick: () => mover(-1) }, '‹'), h('button', { class: 'red', 'aria-label': 'Mes siguiente', onclick: () => mover(1) }, '›'), !edita && h('button', { class: 'red', 'aria-label': 'Qué se ve', onclick: fichaVista }, trazos('M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4')), !edita && h('button', { class: 'red', 'aria-label': 'Ajustes', onclick: ajustes }, '⚙')), ...(J.activo() && !edita ? [pestanas()] : []), cal, lado, lapiz].filter(Boolean));
 }
-/** La hora a la que entra, o su letra si no tiene horas. */
-const entra = (p, d) => { const c = p.dias[d], x = N.horas(N.hora(p, d)); return x ? x[0] + (x[1] ? ':' + String(x[1]).padStart(2, '0') : ' h') : c; };
+/** Un turno en su día: la entrada encima y la salida debajo. El de otra persona lleva su franja al lado. Sin horas, su nombre. */
+function bloque(p, k, franja) {
+  const c = p.dias[k]; if (!c && !N.sabe(p, k)) return null; const t = p.tipos[c], x = c && N.horas(N.hora(p, k)), z = c ? deTipo(c, t) : LIBRE, f = i => String(x[i]).padStart(2, '0') + ':' + String(x[i + 1]).padStart(2, '0');
+  return h('u', { class: franja ? 'otra' : '', css: `--c:${z};--k:${tinta(z)}` + (franja ? ';--f:' + franja : '') }, h('b', {}, !c ? 'Libre' : x ? f(0) : t?.n || c), x && h('small', {}, f(2)));
+}
 const hasta = p => { const u = Object.keys(p.dias).sort().pop(); return u ? 'Hasta el ' + largo(u).replace(/^\S+ /, '') : 'Sin turnos'; };
 function detalle(k) {
-  const f = [[S.yo, 'Yo'], ...visibles().map(o => [o, o])].map(([o, t]) => { const p = S.gente[o], c = p.dias[k]; return h('div', { class: 'it' }, c ? letra(c, p.tipos[c]) : h('span', { class: 'let', css: 'background:none' }), h('div', {}, t, h('small', {}, c ? nombreTipo(p, c, k) : 'Libre'))); }).concat(eventosDe(k).map(e => h('div', { class: 'it' }, h('span', { class: 'let', 'aria-hidden': 'true' }, '·'), h('div', {}, e.x, h('small', {}, [e.h && 'A las ' + e.h, e.g].filter(Boolean).join(', '))))));
+  const f = [[S.yo, 'Yo'], ...visibles().map(o => [o, o])].map(([o, t]) => { const p = S.gente[o], c = p.dias[k]; return h('div', { class: 'it' }, c ? letra(c, p.tipos[c]) : h('span', { class: 'let', css: 'background:' + (N.sabe(p, k) ? LIBRE : 'none') }), h('div', {}, t, h('small', {}, c ? nombreTipo(p, c, k) : N.sabe(p, k) ? 'Libre' : 'Sin turnos puestos'))); }).concat(eventosDe(k).map(e => h('div', { class: 'it' }, h('span', { class: 'let', 'aria-hidden': 'true' }, '·'), h('div', {}, e.x, h('small', {}, [e.h && 'A las ' + e.h, e.g].filter(Boolean).join(', '))))));
   const v = visibles(), l = v.length > 0 && N.libres([mio(), ...v.map(o => S.gente[o])], k), t = x => Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0');
   if (l) f.push(h('div', { class: 'it' }, h('span', { class: 'let libre', 'aria-hidden': 'true' }, '✓'), h('div', {}, v.length === 1 ? 'Libres los dos' : 'Libres todos', h('small', {}, l.length ? l.map(([a, b]) => `De ${t(a)} a ${t(b)}`).join('. ') : 'Ningún rato entre las 7:00 y medianoche'))));
-  return h('div', {}, h('h2', {}, largo(k)[0].toUpperCase() + largo(k).slice(1)), h('div', { class: 'panel' }, f), h('button', { class: 'btn', css: 'width:100%;margin-top:10px', onclick: () => fichaDia(k) }, 'Cambiar este día'), k >= hoy() && (A?.alarmaDia || EN_IPHONE) && h('button', { class: 'btn', css: 'width:100%;margin-top:8px', onclick: () => fichaAlarmaDia(k) }, 'Alarma de este día'));
+  const fi = S.vista.f && { ...N.festivos(Number(k.slice(0, 4))), ...S.vista.x }[k];
+  return h('div', {}, h('h2', {}, largo(k)[0].toUpperCase() + largo(k).slice(1)), fi && h('p', { class: 'nota', css: 'margin:0 6px 10px' }, 'Festivo: ' + fi), h('div', { class: 'panel' }, f), h('button', { class: 'btn', css: 'width:100%;margin-top:10px', onclick: () => fichaDia(k) }, 'Cambiar este día'), k >= hoy() && (A?.alarmaDia || EN_IPHONE) && h('button', { class: 'btn', css: 'width:100%;margin-top:8px', onclick: () => fichaAlarmaDia(k) }, 'Alarma de este día'), h('button', { class: 'btn', css: 'width:100%;margin-top:8px', onclick: cerrar }, 'Cerrar'));
 }
 function mover(d) { const f = new Date(ym[0], ym[1] + d, 1); ym = [f.getFullYear(), f.getMonth()]; sel = null; pintar(); }
 let pulsado = false;
 function tocar(k, e) {
   // Editando, los días se ponen al apoyar el dedo; aquí solo llega el teclado.
   if (edita) { if (e.detail === 0) { empezar(e.currentTarget); acabar(); } return; }
-  if (pulsado) { pulsado = false; return; } sel = sel === k ? null : k; pintar(); $(`[data-d="${k}"]`)?.focus({ preventScroll: true });
+  if (pulsado) { pulsado = false; return; } sel = k; pintar(); $(`[data-d="${k}"]`)?.focus({ preventScroll: true }); hoja(detalle(k));
 }
 /** Escribe varios días de alguien: los míos aquí, y los de otro por el grupo. */
 function aplicar(n, l) { for (const [d, c, x] of l) N.pon(S.gente[n], d, c, x); if (n === S.yo) guardar(n); else return cambiarle(n, l); }
@@ -131,6 +141,8 @@ function gestos(rej, n, celda) {
     nada(); t = setTimeout(() => { pulsado = true; fichaDia(b.dataset.d); }, 480);
   });
   rej.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 10) nada(); }); for (const v of ['pointerup', 'pointercancel', 'pointerleave']) rej.addEventListener(v, nada);
+  // Pasar el dedo de lado cambia de mes.
+  rej.addEventListener('pointerup', e => { const x = e.clientX - x0; if (!edita && !pulsado && x0 && e.pointerType === 'touch' && Math.abs(x) > 70 && Math.abs(e.clientY - y0) < 45) mover(x < 0 ? 1 : -1); });
   rej.addEventListener('contextmenu', e => e.preventDefault());
 }
 /** Un solo día: qué turno y, si hace falta, sus propias horas. */
@@ -222,7 +234,7 @@ function ajustes() {
     const fila = h('div', { class: 'fila', hidden: true }, [['Automático', ''], ...TCOL].map(([n, x]) => h('button', { class: 'col', css: '--c:' + (x || 'transparent'), 'aria-label': n, onclick: () => { f.dataset.c = x; mira(); fila.hidden = true; q.setAttribute('aria-expanded', 'false'); q.focus(); } }, x ? '' : 'A')));
     f.dataset.c = t.c || ''; f.dataset.b = t.b || ''; mira(); f.append( h('input', { type: 'text', maxlength: 1, value: c, 'aria-label': 'Letra' }), h('input', { type: 'text', maxlength: 20, value: t.n, 'aria-label': 'Nombre' }), h('input', { type: 'text', maxlength: 24, value: t.h, placeholder: '6:00 a 14:00', 'aria-label': 'Horas' }), q, fila); return f; }
   const primero = Object.keys(yo.dias).sort().pop() || hoy(); const [l1, desde] = campo('Primer día del ciclo', { type: 'date', value: N.mas(primero, -6) }), [l2, dias] = campo('Cuántos días dura', { type: 'number', min: 1, max: 90, value: 7, inputmode: 'numeric' }), [l3, fin] = campo('Repetir hasta', { type: 'date', value: N.mas(hoy(), 90) });
-  hoja(h('h2', {}, 'Mis tipos de turno'), h('p', { class: 'nota' }, 'Letra, nombre, horas y color. Con «A», el color lo pone el tema.'), caja, h('div', { class: 'fila' }, h('button', { class: 'btn', onclick: () => { if (caja.children.length < 12) caja.append(tipo()); } }, 'Otro tipo'), h('button', { class: 'btn pri', onclick: () => {
+  hoja(h('h2', {}, 'Mis tipos de turno'), h('p', { class: 'nota' }, 'Letra, nombre, horas y color. Con «A», el color sale de la letra.'), caja, h('div', { class: 'fila' }, h('button', { class: 'btn', onclick: () => { if (caja.children.length < 12) caja.append(tipo()); } }, 'Otro tipo'), h('button', { class: 'btn pri', onclick: () => {
       const t = {}; for (const f of caja.children) { const [c, n, x] = [...f.querySelectorAll('input')].map(i => i.value.trim()); if (/^\p{L}$/u.test(c)) t[c.toUpperCase()] = { n: (n || c).replace(/,/g, ' '), h: x, ...(f.dataset.c && { c: f.dataset.c }), ...(f.dataset.b && { b: Number(f.dataset.b) }) }; }
       if (!Object.keys(t).length) return avisar('Hace falta al menos uno, con su letra.'); yo.tipos = t; guardar(S.yo); cerrar(); pintar();
     } }, 'Guardar tipos')),
@@ -233,7 +245,7 @@ function ajustes() {
     h('h2', {}, 'Calendario del móvil'), h('p', { class: 'nota' }, 'Un archivo con tus turnos desde hoy, para abrirlo con el calendario. Si luego cambias algo, hay que pasarlo otra vez.'), h('button', { class: 'btn', onclick: () => archivo('turnos.ics', N.ics(yo, hoy())) }, 'Pasar al calendario'),
     !A && [h('h2', {}, 'Aspecto'), h('div', { class: 'fila' }, [['classic', 'Clásico'], ['glass', 'Glass'], ['ronin', 'Ronin']].map(([k, t]) => h('button', { class: 'chip' + (S.tema === k ? ' on' : ''), 'aria-pressed': String(S.tema === k), onclick: () => { S.tema = k; guardar(); pintar(); ajustes(); } }, t))),
       h('div', { class: 'fila', css: 'margin-top:14px;gap:14px' }, ACENTOS.map(([t, c]) => h('button', { class: 'col', css: '--c:' + c, 'aria-label': t, 'aria-pressed': String(S.color === c), onclick: () => { S.color = c; guardar(); pintar(); ajustes(); } })))],
-    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.8 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL). QR: Kazuhiko Arase (MIT). Lector: Tesseract.js (Apache 2.0).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
+    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.9 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL). QR: Kazuhiko Arase (MIT). Lector: Tesseract.js (Apache 2.0).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
 }
 function archivo(n, s) {
   if (A) return A.archivo(n, s);

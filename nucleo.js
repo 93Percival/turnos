@@ -115,6 +115,18 @@
   }
   /** Entrando de madrugada, una hora de la noche es de la víspera. */
   function suenaEl(p, d, a) { const h = String(hora(p, d)).match(/\d{1,2}/); return h && +h[0] < 6 && +a.slice(0, 2) >= 18 ? mas(d, -1) : d; }
-  const N = { suenaEl, alarmas, minutos, suma, tipoPara, hora, pon, HORAS, sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
+  /** Domingo de Pascua de ese año. */
+  function pascua(a) { const g = a % 19, c = Math.floor(a / 100), h = (c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 19 * g + 15) % 30, i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - g) / 11)), j = (a + Math.floor(a / 4) + i + 2 - c + Math.floor(c / 4)) % 7, l = i - j, m = 3 + Math.floor((l + 40) / 44); return iso(new Date(a, m - 1, l + 28 - 31 * Math.floor(m / 4), 12)); }
+  // Lo que cambia cada año según el decreto de la Comunidad de Madrid: qué se quita y qué se pone. Los dos locales de cada municipio se añaden a mano.
+  const DECRETO = { 2026: [['11-01', '12-06'], { '11-02': 'Todos los Santos', '12-07': 'Día de la Constitución' }], 2027: [['05-02', '08-15'], { '03-19': 'San José', '08-16': 'Asunción de la Virgen' }] };
+  /** Festivos de la Comunidad de Madrid, { día: nombre }. De un año sin decreto apuntado, los de fecha fija y Semana Santa. */
+  function festivos(a) {
+    const r = {}, p = pascua(a), [no, si] = DECRETO[a] || [[], {}];
+    for (const [d, n] of Object.entries({ '01-01': 'Año Nuevo', '01-06': 'Reyes', '05-01': 'Día del Trabajo', '05-02': 'Comunidad de Madrid', '08-15': 'Asunción de la Virgen', '10-12': 'Fiesta Nacional', '11-01': 'Todos los Santos', '12-06': 'Día de la Constitución', '12-08': 'Inmaculada Concepción', '12-25': 'Navidad', ...si })) if (!no.includes(d)) r[a + '-' + d] = n;
+    r[mas(p, -3)] = 'Jueves Santo'; r[mas(p, -2)] = 'Viernes Santo'; return r;
+  }
+  /** Número de semana, de lunes a domingo: la primera del año es la que tiene su primer jueves. */
+  function numSemana(d) { const j = mas(d, 3 - (fecha(d).getDay() + 6) % 7); return 1 + Math.floor(Math.round((fecha(j) - fecha(j.slice(0, 4) + '-01-01')) / 864e5) / 7); }
+  const N = { festivos, decreto: a => a in DECRETO, numSemana, suenaEl, alarmas, minutos, suma, tipoPara, hora, pon, HORAS, sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
   if (typeof module !== 'undefined') module.exports = N; else raiz.Nucleo = N;
 })(this);

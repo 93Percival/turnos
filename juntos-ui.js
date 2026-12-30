@@ -128,7 +128,7 @@ function suyos(g) {
 const poner = () => trayendo ||= turno(async () => {
   if (!J.activo() || !S.yo) return; try { const n = await J.traer(); grupos = (await J.todos()).map(g => { const ya = grupos.find(x => x.id === g.id); return ya ? Object.assign(ya, g) : g; }); for (const g of grupos) if (!g.fuera) { suyos(g); await recados(g); if (g.turnos || g.cosas['turnos-' + g.yo]?.o) { await misTurnos(g); await J.guardar(g); } } if (n.length && !document.hidden) avisar(n.length === 1 ? n[0].x : `${n[0].x} y ${n.length - 1} más`); if (!$('#hoja').open) pintar(); } catch (e) { console.warn(e); }
 }).finally(() => { trayendo = null; });
-const eventosDe = k => grupos.filter(g => !g.fuera).flatMap(g => Object.values(g.cosas).filter(c => (c.o?.t === 'tarea' || c.o?.t === 'evento') && c.o.d === k).map(c => ({ ...c.o, g: J.nombre(g) }))).sort((a, b) => (a.h || '~').localeCompare(b.h || '~'));
+const eventosDe = k => grupos.filter(g => !g.fuera).flatMap(g => Object.values(g.cosas).filter(c => (c.o?.t === 'tarea' || c.o?.t === 'evento') && c.o.d === k).map(c => ({ ...c.o, g: J.nombre(g) }))).concat((delMovil[k.slice(0, 7)] || []).filter(e => e.d === k)).sort((a, b) => (a.h || '~').localeCompare(b.h || '~'));
 (async () => { grupos = await J.todos().catch(() => []); if (location.hash === '#juntos') { history.replaceState(null, '', location.pathname); vista = 'juntos'; }
   if (A && S.yo && location.search === '?pintar') { edita = true; modo = 'yo'; pincel = Object.keys(mio().tipos)[0]; } pintar(); recibir(); poner(); })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poner(); });

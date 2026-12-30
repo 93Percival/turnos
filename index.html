@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://*.workers.dev; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://*.workers.dev https://world.openfoodfacts.org; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0c0c0e">
@@ -21,12 +21,12 @@
 <main id="app"></main>
 <dialog id="hoja"></dialog>
 <div id="aviso" role="status" aria-live="polite"></div>
-<script src="nucleo.js"></script>
+<script src="nucleo.js"></script><script src="comida-nucleo.js"></script>
 <script src="captura.js"></script>
 <script src="qr.js"></script>
 <script src="grupo.js"></script>
 <script src="juntos.js"></script>
 <script src="app.js"></script><script src="semana.js"></script><script src="alarmas.js"></script><script src="vista.js"></script>
-<script src="juntos-ui.js"></script>
+<script src="comida.js"></script><script src="juntos-ui.js"></script>
 </body>
 </html>

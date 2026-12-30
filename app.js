@@ -66,6 +66,7 @@ function trazos(d) { const n = 'http://www.w3.org/2000/svg', s = document.create
 
 function pintar() {
   if (trazo) return; vestir(); const app = $('#app');
+  if (vista === 'comida' && (S.yo || A)) { app.replaceChildren(...vistaComida().flat().filter(Boolean)); return; }
   if (!S.yo) { app.replaceChildren(bienvenida()); return; }
   if (vista === 'juntos') { app.replaceChildren(...vistaJuntos().flat().filter(Boolean)); return; }
   const yo = mio(), ven = visibles(), mo = !ven.length ? 'yo' : modo === 'yo' || ven.includes(modo) ? modo : 'todos';
@@ -245,7 +246,7 @@ function ajustes() {
     h('h2', {}, 'Calendario del móvil'), h('p', { class: 'nota' }, 'Un archivo con tus turnos desde hoy, para abrirlo con el calendario. Si luego cambias algo, hay que pasarlo otra vez.'), h('button', { class: 'btn', onclick: () => archivo('turnos.ics', N.ics(yo, hoy())) }, 'Pasar al calendario'),
     !A && [h('h2', {}, 'Aspecto'), h('div', { class: 'fila' }, [['classic', 'Clásico'], ['glass', 'Glass'], ['ronin', 'Ronin']].map(([k, t]) => h('button', { class: 'chip' + (S.tema === k ? ' on' : ''), 'aria-pressed': String(S.tema === k), onclick: () => { S.tema = k; guardar(); pintar(); ajustes(); } }, t))),
       h('div', { class: 'fila', css: 'margin-top:14px;gap:14px' }, ACENTOS.map(([t, c]) => h('button', { class: 'col', css: '--c:' + c, 'aria-label': t, 'aria-pressed': String(S.color === c), onclick: () => { S.color = c; guardar(); pintar(); ajustes(); } })))],
-    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.9 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL). QR: Kazuhiko Arase (MIT). Lector: Tesseract.js (Apache 2.0).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
+    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.10 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL). QR: Kazuhiko Arase (MIT). Lector: Tesseract.js (Apache 2.0).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
 }
 function archivo(n, s) {
   if (A) return A.archivo(n, s);
@@ -253,12 +254,12 @@ function archivo(n, s) {
 }
 
 /** La app Tareas la llama al volver a primer plano: la carpeta puede haber cambiado. */
-window.refrescar = () => { if (!$('#hoja').open) { cargar(); pintar(); poner(); } };
+window.refrescar = () => { if (!$('#hoja').open) { cargar(); cargarComida(); pintar(); poner(); } };
 $('#hoja').addEventListener('close', () => document.body.append(AVISO));
 // Solo cierra si el dedo se apoyó fuera: al soltar tras abrirla con un toque largo, no.
 let apoyo = null; addEventListener('pointerdown', e => { apoyo = e.target; }, true); $('#hoja').addEventListener('click', e => { if (e.target.id === 'hoja' && apoyo === e.target) cerrar(); });
 { const d = new Date(); ym = [d.getFullYear(), d.getMonth()]; }
 cargar();
 window.addEventListener('hashchange', recibir);
-window.addEventListener('storage', e => { if (e.key === 'turnos') refrescar(); });
+window.addEventListener('storage', e => { if (e.key === 'turnos' || e.key === 'comida') refrescar(); });
 if (!A && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

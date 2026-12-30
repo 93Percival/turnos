@@ -10,7 +10,7 @@ const pie = (...b) => h('div', { class: 'fila', css: 'margin-top:14px' }, b);
 const boton = (t, f, c = 'btn ancho') => h('button', { class: c, onclick: f }, t);
 const corto = d => largo(d).replace(/^\S+ /, '');
 
-function pestanas() { return h('div', { class: 'fila pes', role: 'group', 'aria-label': 'Parte' }, [['turnos', 'Turnos'], ['juntos', 'Juntos']].map(([k, t]) => h('button', { class: 'chip ancho' + (vista === k ? ' on' : ''), 'aria-pressed': String(vista === k), onclick: () => { vista = k; pintar(); if (k === 'juntos') poner(); } }, t))); }
+function pestanas() { return h('div', { class: 'fila pes', role: 'group', 'aria-label': 'Parte' }, [['turnos', 'Turnos'], !A && ['comida', 'Comida'], ['juntos', 'Juntos']].filter(Boolean).map(([k, t]) => h('button', { class: 'chip ancho' + (vista === k ? ' on' : ''), 'aria-pressed': String(vista === k), onclick: () => { vista = k; pintar(); if (k !== 'turnos') poner(); } }, t))); }
 
 function vistaJuntos() {
   const cab = h('div', { class: 'cab' }, h('h1', {}, 'Juntos'), h('button', { class: 'red', 'aria-label': 'Ajustes', onclick: ajustes }, '⚙')), g = ahora();
@@ -126,10 +126,11 @@ function suyos(g) {
 }
 /** Trae lo de los demás y manda lo mío. Solo una vez a la vez. */
 const poner = () => trayendo ||= turno(async () => {
-  if (!J.activo() || !S.yo) return; try { const n = await J.traer(); grupos = (await J.todos()).map(g => { const ya = grupos.find(x => x.id === g.id); return ya ? Object.assign(ya, g) : g; }); for (const g of grupos) if (!g.fuera) { suyos(g); await recados(g); if (g.turnos || g.cosas['turnos-' + g.yo]?.o) { await misTurnos(g); await J.guardar(g); } } if (n.length && !document.hidden) avisar(n.length === 1 ? n[0].x : `${n[0].x} y ${n.length - 1} más`); if (!$('#hoja').open) pintar(); } catch (e) { console.warn(e); }
+  if (!J.activo() || !S.yo) return; try { const n = await J.traer(); grupos = (await J.todos()).map(g => { const ya = grupos.find(x => x.id === g.id); return ya ? Object.assign(ya, g) : g; }); for (const g of grupos) if (!g.fuera) { suyos(g); await recados(g); await sincronizarComida(g); if (g.turnos || g.cosas['turnos-' + g.yo]?.o) { await misTurnos(g); await J.guardar(g); } } if (n.length && !document.hidden) avisar(n.length === 1 ? n[0].x : `${n[0].x} y ${n.length - 1} más`); if (!$('#hoja').open) pintar(); } catch (e) { console.warn(e); }
 }).finally(() => { trayendo = null; });
 const eventosDe = k => grupos.filter(g => !g.fuera).flatMap(g => Object.values(g.cosas).filter(c => (c.o?.t === 'tarea' || c.o?.t === 'evento') && c.o.d === k).map(c => ({ ...c.o, g: J.nombre(g) }))).concat((delMovil[k.slice(0, 7)] || []).filter(e => e.d === k)).sort((a, b) => (a.h || '~').localeCompare(b.h || '~'));
 (async () => { grupos = await J.todos().catch(() => []); if (location.hash === '#juntos') { history.replaceState(null, '', location.pathname); vista = 'juntos'; }
+  if (A && location.search === '?comida') { vista = 'comida'; if (A.pendiente) recibirComida(A.pendiente()); }
   if (A && S.yo && location.search === '?pintar') { edita = true; modo = 'yo'; pincel = Object.keys(mio().tipos)[0]; } pintar(); recibir(); poner(); })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poner(); });
 setInterval(() => { if (!document.hidden) poner(); }, 60000);

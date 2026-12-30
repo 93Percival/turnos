@@ -85,6 +85,16 @@ dialog h2:first-child { margin-top: 0; }
 .alar { display: flex; gap: 8px; margin-bottom: 8px; } .alar select { flex: 1; min-width: 0; min-height: 46px; padding: 0 12px; border-radius: var(--r2); border: 1px solid var(--borde); background: #1a1a1e; color: var(--t); } .alar input[type=time] { width: 118px; flex: none; }
 .pasos { margin: 0 0 6px; padding-left: 22px; font-size: 15px; line-height: 1.45; } .pasos li { margin-bottom: 7px; }
 
+.sub { display: block; font: 400 13px/1.3 Grotesk; color: var(--t2); } .gris { color: var(--t2); } .nar { color: #e8a33d; font-size: 14px; }
+.cuatro { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 10px; } .cuatro .chip { padding: 0 4px; font-size: 14.5px; }
+.diac { display: grid; grid-template-columns: 46px 1fr; gap: 4px 10px; margin-bottom: 10px; } .diac.hoy { border-color: var(--a); } .diac > div { min-width: 0; }
+.cu { align-self: start; min-height: 48px; text-align: left; color: var(--t2); padding: 0 4px; } .cu b { display: block; font: 500 18px var(--tit); color: var(--t); text-transform: capitalize; }
+.mom { display: flex; align-items: center; gap: 10px; min-height: 44px; } .mom .txt { padding: 5px 0; font-size: 15.5px; } .mom i { display: block; font-style: normal; font-size: 12.5px; color: var(--t2); } .mom em { font-style: normal; color: var(--t2); } .mom .tup { width: auto; margin-left: 8px; font-size: 12.5px; color: color-mix(in srgb, var(--a) 65%, #fff); }
+.diac .nar { margin-top: 6px; } .diac .nar .chip { display: block; margin-top: 6px; color: var(--t); font-size: 13.5px; }
+.mete { display: flex; gap: 8px; margin-top: 14px; } .mete input { flex: 1; min-width: 0; } .sug small { display: block; font-size: 12px; color: var(--t2); } .sug { padding: 6px 14px; text-align: left; }
+.lote { flex-wrap: wrap; } .lote b { min-width: 26px; text-align: center; } .lote input { flex: 1; min-width: 130px; } .rev { align-items: flex-start; } .rev .ck { margin-top: 9px; } .rev .fila { margin: 8px 0 4px; } .rev .chip { min-height: 44px; padding: 0 11px; font-size: 14px; } .rev small { margin-top: 4px; }
+dialog .it small.nar, .it small.nar { color: #e8a33d; } summary { min-height: 44px; display: flex; align-items: center; color: var(--t2); cursor: pointer; } textarea { resize: vertical; line-height: 1.4; }
+
 /* El mes: cada día con sus bloques, la entrada encima y la salida debajo. */
 main { padding-bottom: calc(env(safe-area-inset-bottom) + 96px); } .cab h1 small { display: block; font: 400 13px/1 Grotesk; color: var(--t2); margin-top: 2px; } .cab { gap: 6px; }
 .mesa { padding: 0; overflow: hidden; } .rej.cal { gap: 0; touch-action: pan-y; } .rej.cal > span { padding: 7px 0 4px; } .rej.cal .nada { position: relative; border-top: 1px solid var(--linea); }

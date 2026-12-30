@@ -37,6 +37,8 @@
   };
   G.quitar = (g, m) => pedir('DELETE', `/g/${g.id}/m/${m}`, g.llave);
   G.borrar = g => pedir('DELETE', `/g/${g.id}`, g.llave);
+  /** Lee una foto con el servicio, que no la guarda. A diferencia de lo demás, no puede ir cifrada. */
+  G.mirar = (g, que, imagen) => pedir('POST', `/g/${g.id}/mirar`, g.llave, { que, imagen });
   G.avisos = (g, endpoint) => pedir('PUT', `/g/${g.id}/push`, g.llave, { endpoint });
   if (typeof module !== 'undefined') module.exports = G; else raiz.Grupo = G;
 })(typeof self !== 'undefined' ? self : this);

@@ -103,6 +103,14 @@
     for (const [c, t] of Object.entries(p.tipos)) { const v = horas(t.h); if (!v || !h) continue; if (String(v) === String(h)) return c; const a = Math.abs(v[0] * 60 + v[1] - h[0] * 60 - h[1]), q = Math.min(a, 1440 - a); if (q < dist) { dist = q; mejor = c; } }
     return mejor;
   }
-  const N = { minutos, suma, tipoPara, hora, pon, HORAS, sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
+  /** Una alarma por línea, «2027-01-11 05:00 Mañana», para lo que queda por sonar en [dias] días. Regla: { c, m } son minutos antes de entrar y { c, a } una hora fija. */
+  function alarmas(p, reglas, ahora, cuantos = 45) {
+    const d0 = iso(ahora), r = []; const dos = x => String(x).padStart(2, '0');
+    for (let i = 0; i <= cuantos; i++) { const d = mas(d0, i), c = p.dias[d]; if (!c) continue; const h = String(hora(p, d)).match(/(\d{1,2})(?:[:.h](\d{2}))?/);
+      for (const q of reglas) { if (q.c !== c) continue; const x = fecha(d); if (q.a) x.setHours(...q.a.split(':').map(Number), 0, 0); else { if (!h) continue; x.setHours(+h[1], +(h[2] || 0) - q.m, 0, 0); }
+        if (x > ahora) r.push(`${iso(x)} ${dos(x.getHours())}:${dos(x.getMinutes())} ${p.tipos[c]?.n || c}`); } }
+    return [...new Set(r)].sort();
+  }
+  const N = { alarmas, minutos, suma, tipoPara, hora, pon, HORAS, sabe, libres, TIPOS, iso, fecha, mas, esDia, leer, escribir, codigo, descifrar, limpio, repetir, ics, horas };
   if (typeof module !== 'undefined') module.exports = N; else raiz.Nucleo = N;
 })(this);

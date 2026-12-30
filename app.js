@@ -34,7 +34,7 @@ function guardar(quien) {
   if (quien === S.yo && J.activo()) setTimeout(poner, 1500);
   if (A) { A.ajustes(S.yo, JSON.stringify(S.ocultos)); if (quien && !A.guardar(quien, N.escribir(S.gente[quien]))) { avisar('La nota ha cambiado fuera de aquí o no se puede guardar. Se ha vuelto a leer.'); cargar(); pintar(); } return; }
   const g = {}; for (const k in S.gente) g[k] = N.escribir(S.gente[k]);
-  try { localStorage.setItem('turnos', JSON.stringify({ yo: S.yo, ocultos: S.ocultos, tema: S.tema, color: S.color, gente: g })); } catch (e) { avisar('El navegador no deja guardar.'); }
+  try { localStorage.setItem('turnos', JSON.stringify({ yo: S.yo, ocultos: S.ocultos, tema: S.tema, color: S.color, alarmas: S.alarmas, gente: g })); } catch (e) { avisar('El navegador no deja guardar.'); }
 }
 // Con una hoja abierta, lo que está fuera de ella queda debajo: el aviso va dentro. Cuanto más largo, más tiempo se ve.
 let reloj; const AVISO = $('#aviso'); function avisar(t) { const d = $('#hoja'); (d.open ? d : document.body).append(AVISO); AVISO.textContent = t; AVISO.classList.add('ver'); clearTimeout(reloj); reloj = setTimeout(() => AVISO.classList.remove('ver'), Math.max(3500, t.length * 70)); }
@@ -76,10 +76,13 @@ function pintar() {
   const puedo = quien === yo || !!permiso(mo), de = quien === yo ? S.yo : mo; if (!puedo) edita = false; if (edita && pincel && !quien.tipos[pincel]) pincel = Object.keys(quien.tipos)[0];
   gestos(rej, de, celda); if (edita) rej.classList.add('pinta');
   cal.append(!puedo ? h('p', { class: 'nota', css: 'margin:14px 6px 0' }, `Solo puedes ver sus turnos. Para cambiarlos, ${mo} tiene que darte permiso en Juntos.`)
-    : edita ? h('div', { class: 'barra' }, h('p', { class: 'nota' }, `Elige un turno y toca los días${quien === yo ? '' : ' de ' + mo}, o arrastra el dedo por varios.`),
+    : edita ? h('div', { class: 'barra' },
       h('div', { class: 'fila', role: 'group', 'aria-label': 'Qué se pone al tocar un día' }, [...Object.entries(quien.tipos), ['', { n: 'Libre' }]].map(([c, t]) => h('button', { class: 'chip' + (pincel === c ? ' on' : ''), 'aria-pressed': String(pincel === c), onclick: () => { pincel = c; pintar(); } }, c && letra(c, t), t.n))),
       h('div', { class: 'fila', css: 'margin-top:10px' }, h('button', { class: 'btn ancho', disabled: !pasos.length, onclick: deshacer }, 'Deshacer'), h('button', { class: 'btn pri ancho', onclick: () => { edita = false; pasos = []; pintar(); } }, 'Hecho')))
-    : h('div', { class: 'edi' }, h('button', { class: 'btn pri', css: 'width:100%', onclick: () => { edita = true; sel = null; pasos = []; pincel = Object.keys(quien.tipos)[0]; pintar(); } }, quien === yo ? 'Editar mis turnos' : 'Editar los turnos de ' + mo), h('button', { class: 'btn', css: 'width:100%;margin-top:8px', onclick: () => semana(de, sel || (a === new Date().getFullYear() && m === new Date().getMonth() ? H : N.iso(primero))) }, 'Horas de la semana'), h('p', { class: 'nota' }, 'Mantén pulsado un día para cambiar solo ese, también sus horas.')));
+    : h('div', { class: 'edi' }, quien === yo && (A?.alarmas || EN_IPHONE) && h('button', { class: 'btn', css: 'width:100%;margin-bottom:8px', onclick: () => A ? A.alarmas() : fichaAlarmas() }, 'Alarmas de cada turno'), h('button', { class: 'btn', css: 'width:100%', onclick: () => semana(de, sel || (a === new Date().getFullYear() && m === new Date().getMonth() ? H : N.iso(primero))) }, 'Horas de la semana'), h('p', { class: 'nota' }, 'Mantén pulsado un día para cambiar solo ese, también sus horas.')));
+  // Arriba del todo, para que se vea sin buscarlo.
+  if (puedo) cal.prepend(h('div', { class: 'pintar' }, edita ? h('p', { class: 'nota' }, `Elige un turno abajo y toca los días${quien === yo ? '' : ' de ' + mo}, o arrastra el dedo por varios.`)
+    : h('button', { class: 'btn pri', css: 'width:100%', onclick: () => { edita = true; sel = null; pasos = []; pincel = Object.keys(quien.tipos)[0]; pintar(); } }, quien === yo ? 'Pintar turnos' : 'Pintar los turnos de ' + mo)));
   cal.append(...contador(juntos ? [[S.yo, 'Yo'], ...ven.map(o => [o, o])] : [[de, de]]).filter(Boolean));
   const lado = h('section', {},
     h('h2', {}, 'Añadir turnos'), A ? h('p', { class: 'nota', css: 'margin:0 6px' }, 'Desde una captura, un PDF o un Excel: abajo, en Ajustes › Añadir turnos.') : h('div', { class: 'panel' }, h('p', { class: 'nota', css: 'margin-top:0' }, 'Desde una captura del mes en otra app, como Supershift. La foto no sale de este aparato y antes de guardar lo revisas.'), h('button', { class: 'btn pri', css: 'width:100%', onclick: elegirCaptura }, 'Elegir captura')),
@@ -230,7 +233,7 @@ function ajustes() {
     h('h2', {}, 'Calendario del móvil'), h('p', { class: 'nota' }, 'Un archivo con tus turnos desde hoy, para abrirlo con el calendario. Si luego cambias algo, hay que pasarlo otra vez.'), h('button', { class: 'btn', onclick: () => archivo('turnos.ics', N.ics(yo, hoy())) }, 'Pasar al calendario'),
     !A && [h('h2', {}, 'Aspecto'), h('div', { class: 'fila' }, [['classic', 'Clásico'], ['glass', 'Glass'], ['ronin', 'Ronin']].map(([k, t]) => h('button', { class: 'chip' + (S.tema === k ? ' on' : ''), 'aria-pressed': String(S.tema === k), onclick: () => { S.tema = k; guardar(); pintar(); ajustes(); } }, t))),
       h('div', { class: 'fila', css: 'margin-top:14px;gap:14px' }, ACENTOS.map(([t, c]) => h('button', { class: 'col', css: '--c:' + c, 'aria-label': t, 'aria-pressed': String(S.color === c), onclick: () => { S.color = c; guardar(); pintar(); ajustes(); } })))],
-    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.6 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL). QR: Kazuhiko Arase (MIT). Lector: Tesseract.js (Apache 2.0).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
+    h('h2', {}, 'Acerca de'), h('p', { class: 'nota' }, 'Turnos 1.7 · S3V3N · 93 Ronins. Letras: Space Grotesk y Noto Serif JP (OFL). QR: Kazuhiko Arase (MIT). Lector: Tesseract.js (Apache 2.0).'), h('button', { class: 'btn', css: 'width:100%;margin-top:6px', onclick: cerrar }, 'Cerrar'));
 }
 function archivo(n, s) {
   if (A) return A.archivo(n, s);
